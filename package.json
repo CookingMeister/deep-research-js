@@ -1,7 +1,7 @@
 {
   "name": "deep_research",
   "version": "1.0.0",
-  "description": "deep web research cli tool",
+  "description": "Command-line tool that researches a topic on the web and writes a cited report in Markdown and HTML.",
   "license": "MIT",
   "author": "",
   "type": "module",
