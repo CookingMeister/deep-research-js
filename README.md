@@ -4,7 +4,7 @@ Web research brief generator. Searches via Brave Search API, fetches pages with 
 
 ## Setup
 
-Requires Node 18+.
+Requires Node 22+.
 
 ```bash
 npm install
