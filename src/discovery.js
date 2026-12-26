@@ -1,5 +1,6 @@
 import { backoffDelayMs, sleep } from "./async.js";
 import { formatError, isRetriableError } from "./http.js";
+import { readCache, writeCache } from "./cache.js";
 import { runResponse } from "./synthesis.js";
 
 const TRACKING_PARAM_PREFIXES = ["utm_"];
@@ -57,8 +58,14 @@ async function buildSearchQueries(topic, config, openai) {
   let generated = [];
 
   if (config.llmSearchQueries && slots > 0) {
+    // Cache the suggestions so a re-run reuses the same queries and hits the search cache.
+    const cacheKey = JSON.stringify([topic, slots, config.openaiModel]);
+    generated = readCache(config, "queries", cacheKey, config.searchCacheTtlHours) ?? [];
     try {
-      generated = await suggestQueries(openai, topic, slots, config);
+      if (generated.length === 0) {
+        generated = await suggestQueries(openai, topic, slots, config);
+        writeCache(config, "queries", cacheKey, generated);
+      }
     } catch (error) {
       console.log(`  ⚠ Query suggestion failed, using templates — ${formatError(error)}`);
     }
@@ -204,17 +211,26 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
   if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
   let rawResultCount = 0;
+  let cachedQueries = 0;
 
   for (const [queryIndex, query] of queries.entries()) {
     console.log(`  • Query ${queryIndex + 1}/${queries.length}: ${query}`);
-    const response = await searchWithRetry(
-      query,
-      config.searchResultsPerQuery,
-      braveApiKey,
-      freshness,
-      config.searchRetryAttempts,
-      config.retryBaseDelayMs
-    );
+    const cacheKey = JSON.stringify([query, config.searchResultsPerQuery, config.searchFreshnessDays]);
+    const cachedResponse = readCache(config, "searches", cacheKey, config.searchCacheTtlHours);
+    let response = cachedResponse;
+    if (response) {
+      cachedQueries++;
+    } else {
+      response = await searchWithRetry(
+        query,
+        config.searchResultsPerQuery,
+        braveApiKey,
+        freshness,
+        config.searchRetryAttempts,
+        config.retryBaseDelayMs
+      );
+      writeCache(config, "searches", cacheKey, response);
+    }
 
     rawResultCount += response.results.length;
 
@@ -232,7 +248,7 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
       });
     }
 
-    console.log(`    ${response.results.length} results`);
+    console.log(`    ${response.results.length} results${response === cachedResponse ? " (cached)" : ""}`);
   }
 
   const uniqueCandidates = dedupeCandidates(candidates);
@@ -242,5 +258,5 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
     config.maxPerDomain
   );
 
-  return { queries, rawResultCount, uniqueCandidates, selectedCandidates };
+  return { queries, cachedQueries, rawResultCount, uniqueCandidates, selectedCandidates };
 }

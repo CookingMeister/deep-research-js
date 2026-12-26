@@ -2,6 +2,7 @@ import { parse } from "node-html-parser";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { backoffDelayMs, sleep } from "./async.js";
+import { readCache, writeCache } from "./cache.js";
 import { formatError, getErrorStatus, isRetriableError, shouldRetryStatus } from "./http.js";
 
 // ── Text extraction ──────────────────────────────────────────────────────────
@@ -133,7 +134,38 @@ async function fetchUrl(url) {
   return { statusCode: res.status, contentType, content };
 }
 
+function buildPage(candidate, extractedText, extractor, config) {
+  return {
+    title: candidate.title,
+    url: candidate.url,
+    canonicalUrl: candidate.canonicalUrl,
+    domain: candidate.domain,
+    query: candidate.query,
+    extractedCharCount: extractedText.length,
+    extractor,
+    content: truncateText(extractedText, config.maxCharsPerPage),
+  };
+}
+
+// Only successful extractions are cached; failures are retried on the next run.
 export async function fetchCandidateWithRetry(candidate, config) {
+  const cached = readCache(config, "pages", candidate.canonicalUrl, config.pageCacheTtlHours);
+  if (cached && cached.text.length >= config.minContentChars) {
+    return {
+      ok: true, candidate, attempts: 0, fromCache: true,
+      page: buildPage(candidate, cached.text, cached.extractor, config),
+    };
+  }
+
+  const outcome = await fetchAndExtract(candidate, config);
+  if (outcome.ok) {
+    writeCache(config, "pages", candidate.canonicalUrl, { text: outcome.extractedText, extractor: outcome.page.extractor });
+    delete outcome.extractedText;
+  }
+  return outcome;
+}
+
+async function fetchAndExtract(candidate, config) {
   for (let attempt = 1; attempt <= config.maxFetchAttempts; attempt++) {
     try {
       const response = await fetchUrl(candidate.url);
@@ -177,16 +209,8 @@ export async function fetchCandidateWithRetry(candidate, config) {
         attempts: attempt,
         statusCode: response.statusCode,
         contentType: response.contentType,
-        page: {
-          title: candidate.title,
-          url: candidate.url,
-          canonicalUrl: candidate.canonicalUrl,
-          domain: candidate.domain,
-          query: candidate.query,
-          extractedCharCount: extractedText.length,
-          extractor,
-          content: truncateText(extractedText, config.maxCharsPerPage),
-        },
+        extractedText,
+        page: buildPage(candidate, extractedText, extractor, config),
       };
     } catch (error) {
       const message = formatError(error);

@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { mapWithConcurrency } from "./async.js";
+import { pruneCache } from "./cache.js";
 import { buildConfig, createFilename, createHtmlFilename, DEFAULT_TOPIC, requireEnv } from "./config.js";
 import { buildRetrievalDiagnostics } from "./diagnostics.js";
 import { discoverCandidates } from "./discovery.js";
@@ -26,13 +27,22 @@ export async function main() {
 
   console.log(`\n🔍 Researching: "${topic}"\n`);
 
+  if (config.cacheEnabled) {
+    const cache = pruneCache(config, {
+      pages: config.pageCacheTtlHours,
+      searches: config.searchCacheTtlHours,
+      queries: config.searchCacheTtlHours,
+    });
+    console.log(`🗄  Cache: ${cache.kept} entries (${(cache.bytes / 1024).toFixed(0)} KB) in ${config.cacheDir}, ${cache.removed} expired removed\n`);
+  }
+
   // ── Step 1: Search + Discover ──────────────────────────────────────────────
   console.log("── Step 1: Search + Discover ───────────────");
 
   const discovery = await discoverCandidates(topic, config, braveApiKey, openai);
 
   console.log(
-    `\nDiscovery summary: ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`
+    `\nDiscovery summary: ${discovery.cachedQueries}/${discovery.queries.length} searches from cache, ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`
   );
 
   if (discovery.selectedCandidates.length === 0) {
@@ -50,7 +60,8 @@ export async function main() {
       const progress = `[${index + 1}/${discovery.selectedCandidates.length}]`;
 
       if (outcome.ok) {
-        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars, ${outcome.page.extractor})`);
+        const cached = outcome.fromCache ? ", cached" : "";
+        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars, ${outcome.page.extractor}${cached})`);
       } else {
         const status = outcome.statusCode ? ` [${outcome.statusCode}]` : "";
         console.log(`  ✗ ${progress} ${candidate.title}${status} — ${outcome.reason}`);

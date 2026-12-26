@@ -41,6 +41,10 @@ SUMMARY_CONCURRENCY=4            # chunk summaries run in parallel
 LLM_SEARCH_QUERIES=true          # model suggests search queries; false = fixed templates
 EXTRA_SEARCH_QUERIES=my custom query|another query
 REPORTS_DIR=reports
+CACHE_ENABLED=true
+CACHE_DIR=.cache
+PAGE_CACHE_TTL_HOURS=168         # extracted page text, 7 days
+SEARCH_CACHE_TTL_HOURS=24        # Brave results + suggested queries, 1 day
 ```
 
 ## Usage
@@ -57,6 +61,10 @@ node index.js "rust vs go for backend services"
 Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./reports`) as both:
 - a `.md` report
 - a styled single-page `.html` report powered by Tailwind CSS
+
+## Caching
+
+Extracted page text, Brave search results, and model-suggested queries are cached as small JSON files in `CACHE_DIR`. Re-running the same topic within the TTL makes no Brave requests and skips page downloads; a URL found by a different topic is also reused. Only the extracted text is stored (not raw HTML), roughly 150–300 KB per run. Expired entries are deleted at the start of each run. Delete the folder or set `CACHE_ENABLED=false` to bypass it.
 
 ## Dependencies
 
@@ -82,4 +90,5 @@ Changes in this version:
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Model-suggested search queries instead of fixed templates
 - Chunk summaries run in parallel; configurable reasoning effort
+- Local cache for page text, search results, and suggested queries
 - Styled HTML report alongside the markdown report, saved to a reports folder

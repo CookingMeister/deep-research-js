@@ -17,6 +17,9 @@ reports/
 # Misc local noise
 *.log
 
+# Page/search cache
+.cache/
+
 # Local agent notes
 /AGENTS.md
 /CLAUDE.md

@@ -64,6 +64,10 @@ export function buildConfig() {
     openaiModel:           process.env.OPENAI_MODEL ?? "gpt-6-luna",
     reasoningEffort:       process.env.OPENAI_REASONING_EFFORT ?? "medium",
     reportsDir:            getReportsDir(),
+    cacheEnabled:          envBoolean("CACHE_ENABLED", true),
+    cacheDir:              resolve(process.env.CACHE_DIR ?? ".cache"),
+    pageCacheTtlHours:     envInt("PAGE_CACHE_TTL_HOURS", 168, { min: 0, max: 8760 }),
+    searchCacheTtlHours:   envInt("SEARCH_CACHE_TTL_HOURS", 24, { min: 0, max: 8760 }),
     extraSearchQueries:    parseListEnv("EXTRA_SEARCH_QUERIES"),
   };
 }
