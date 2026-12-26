@@ -85,7 +85,7 @@ export async function synthesizeBrief(openai, topic, sources, config) {
     .map((summary, i) => `[Chunk ${i + 1}]\n${summary}`)
     .join("\n\n---\n\n");
 
-  const brief = await runResponse(openai, {
+  const text = await runResponse(openai, {
     model: config.openaiModel,
     reasoningEffort: config.reasoningEffort,
     system: `You are a research analyst synthesizing a final brief from evidence notes.
@@ -95,12 +95,12 @@ Produce a structured markdown brief with:
 2. **Key Findings** — bullet points with citation(s) [Source N]
 3. **Themes & Consensus** — what multiple sources agree on
 4. **Open Questions & Contradictions** — unresolved issues and weak evidence
-5. **Sources** — numbered list with source ID, title, and URL
-6. A final section headed exactly "## Suggested Deep Dives" — a numbered list of 3-5 specific threads worth researching further (a narrow question, comparison, or gap the sources raise but don't settle), one line each, with the related citations
+5. A final section headed exactly "## Suggested Deep Dives" — a numbered list of 3-5 specific threads worth researching further (a narrow question, comparison, or gap the sources raise but don't settle), one line each, with the related citations
 
 Rules:
 - Cite every non-trivial claim.
 - Only use source IDs in the source catalog.
+- Don't list the sources; that section is added for you.
 - Be specific and concrete.`,
     user: `Research topic: "${topic}"
 
@@ -111,13 +111,49 @@ Source catalog:
 ${sourceCatalog}`,
   });
 
-  return { brief, chunkSummaries };
+  return { brief: withSourceList(text, sources, "##"), chunkSummaries };
+}
+
+// Source IDs mentioned in a text, e.g. "[Source 2]", "[Source 2, 7]", "[2][7]".
+export function citedSourceIds(text) {
+  const ids = new Set();
+  for (const match of text.matchAll(/\[(?:Sources?\s*)?([\d,\s]+)\]/gi)) {
+    for (const id of match[1].split(/[,\s]+/)) {
+      if (id) ids.add(Number(id));
+    }
+  }
+  return ids;
+}
+
+const SUGGESTED_HEADING = /^#{1,6}\s.*suggested deep dives/i;
+
+// Adds the list of cited sources before the suggested deep dives. Models sometimes
+// misspell URLs, so the list comes from the sources themselves and replaces any the
+// model wrote anyway.
+export function withSourceList(markdown, sources, headingLevel) {
+  const kept = [];
+  let inSources = false;
+  for (const line of markdown.replaceAll("\r\n", "\n").trim().split("\n")) {
+    if (/^#{1,6}\s/.test(line)) inSources = /^#{1,6}\s+\**sources\**:?\s*$/i.test(line);
+    if (!inSources) kept.push(line);
+  }
+
+  const cited = citedSourceIds(kept.join("\n"));
+  const list = sources
+    .filter((source) => cited.has(source.sourceId))
+    .map((source) => `- [Source ${source.sourceId}] ${source.title} — ${source.url}`);
+  if (list.length === 0) return kept.join("\n").trim();
+
+  const suggested = kept.findIndex((line) => SUGGESTED_HEADING.test(line.trim()));
+  const at = suggested === -1 ? kept.length : suggested;
+  const parts = [kept.slice(0, at), [`${headingLevel} Sources`, "", ...list], kept.slice(at)];
+  return parts.map((lines) => lines.join("\n").trim()).filter(Boolean).join("\n\n");
 }
 
 // Pulls the numbered items under a "Suggested Deep Dives" heading.
 export function parseSuggestedDeepDives(markdown) {
   const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /^#{1,6}\s.*suggested deep dives/i.test(line.trim()));
+  const start = lines.findIndex((line) => SUGGESTED_HEADING.test(line.trim()));
   if (start === -1) return [];
 
   const threads = [];

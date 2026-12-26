@@ -91,11 +91,11 @@ function modelText(instructions, input) {
     return ["alpha", "beta", "gamma", "delta"].map((name, i) => `${i + 1}. query ${name}${about}`).join("\n");
   }
   if (instructions.includes("focused deep dive")) {
-    return "## Deep Dive: Fake\n### Summary\nDeeper [Source 1]\n### Suggested Deep Dives\n1. Narrower thread [Source 2]";
+    return "## Deep Dive: Fake\n### Summary\nDeeper [Source 1]\n### Sources\n1. [Source 1] Title — https://misspelled.example/\n### Suggested Deep Dives\n1. Narrower thread [Source 2]";
   }
   if (instructions.includes("answer follow-up questions")) return "Direct answer [Source 1].";
   if (instructions.includes("synthesizing a final brief")) {
-    return "## Executive Summary\nFake brief [Source 1].\n\n## Suggested Deep Dives\n1. **First thread** [Source 1]\n2. Second thread [Source 2]";
+    return "## Executive Summary\nFake brief [Source 1].\n\n## Sources\n1. [Source 1] Title — https://misspelled.example/\n\n## Suggested Deep Dives\n1. **First thread** [Source 1]\n2. Second thread [Source 2]";
   }
   return "**Key Facts**\n- A fact [Source 1]";
 }

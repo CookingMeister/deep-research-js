@@ -4,7 +4,7 @@ import { mapWithConcurrency } from "./async.js";
 import { discoverFromQueries, suggestQueries } from "./discovery.js";
 import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
 import { formatError } from "./http.js";
-import { formatSourceBlock, parseSuggestedDeepDives, runResponse } from "./synthesis.js";
+import { citedSourceIds, formatSourceBlock, parseSuggestedDeepDives, runResponse, withSourceList } from "./synthesis.js";
 import { callCount, costSince } from "./usage.js";
 
 function addThreads(session, threads) {
@@ -12,17 +12,6 @@ function addThreads(session, threads) {
   for (const thread of threads) {
     if (!known.has(thread.toLowerCase())) session.threads.push(thread);
   }
-}
-
-// Source IDs mentioned in a thread, e.g. "[Source 2]", "[Source 2, 7]", "[2][7]".
-function citedSourceIds(text) {
-  const ids = new Set();
-  for (const match of text.matchAll(/\[(?:Sources?\s*)?([\d,\s]+)\]/gi)) {
-    for (const id of match[1].split(/[,\s]+/)) {
-      if (id) ids.add(Number(id));
-    }
-  }
-  return ids;
 }
 
 function stripCitations(text) {
@@ -109,7 +98,7 @@ export async function runDeepDive(openai, session, thread, config) {
 
   console.log(`\n  • Synthesizing ${newSources.length} new + ${relatedSources.length} earlier sources with ${modelLabel(config)}…`);
 
-  const section = await runResponse(openai, {
+  const text = await runResponse(openai, {
     model: config.deepModel,
     reasoningEffort: config.deepReasoningEffort,
     system: `You are a research analyst writing a focused deep dive that extends an existing research brief.
@@ -120,11 +109,11 @@ Output markdown with exactly this structure:
 ### Detailed Findings — bullets, specific and concrete (versions, numbers, configurations, trade-offs)
 ### Practical Implications — what this means for someone acting on the topic
 ### Open Questions — what remains unsettled or weakly supported
-### Sources — numbered list of the sources you cited: [Source N] title — URL
 ### Suggested Deep Dives — numbered list of 2-3 narrower threads worth researching next, with citations
 
 Rules:
 - Cite every non-trivial claim with [Source N], using only source IDs present in the input.
+- Don't list the sources; that section is added for you.
 - Go deeper than the existing brief; don't repeat it except where needed for context.
 - Point out where sources disagree or where evidence is thin.`,
     user: `Research topic: "${session.topic}"
@@ -138,6 +127,7 @@ ${newSources.length ? newSources.map(formatSourceBlock).join("\n\n---\n\n") : "(
   });
 
   session.sources.push(...newSources);
+  const section = withSourceList(text, session.sources, "###");
   for (const s of newSources) session.usedUrls.add(s.canonicalUrl);
   session.doneThreads.add(thread);
   addThreads(session, parseSuggestedDeepDives(section));

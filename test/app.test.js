@@ -16,6 +16,15 @@ describe("research run", { concurrency: 4 }, () => {
     assert.doesNotMatch(run.markdown[0], /Search queries failed/);
   });
 
+  test("lists cited sources with the addresses that were really fetched", async (t) => {
+    const run = await runApp(makeWorkspace(t), { answers: ["1", ""] });
+    const [report] = run.markdown;
+
+    assert.doesNotMatch(report, /misspelled\.example/);
+    assert.match(report, /^## Sources\n\n- \[Source 1\] Result 0 for test topic — https:\/\/site0\.example\/test-topic\/\?utm_source=x\n- \[Source 2\] .*\n\n## Suggested Deep Dives$/m);
+    assert.match(report, /^### Sources\n\n- \[Source 1\] .*\n- \[Source 2\] .*\n\n### Suggested Deep Dives$/m);
+  });
+
   test("reports token use and cost for each model", async (t) => {
     const run = await runApp(makeWorkspace(t));
 

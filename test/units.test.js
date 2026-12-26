@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createReportPaths } from "../src/config.js";
 import { selectPassages } from "../src/passages.js";
 import { buildHtmlReport } from "../src/report.js";
-import { parseSuggestedDeepDives } from "../src/synthesis.js";
+import { parseSuggestedDeepDives, withSourceList } from "../src/synthesis.js";
 import { estimateCost } from "../src/usage.js";
 
 test("costs count cached and cache-write tokens at their own prices", () => {
@@ -45,6 +45,18 @@ test("text extracted twice is only kept once", () => {
   const line = "This sentence was extracted from a list item and from its paragraph.";
   const text = [line, line, ...Array.from({ length: 80 }, (_, i) => `Other text number ${i} fills the page with words.`)].join("\n");
   assert.equal(selectPassages(text, ["sentence list item"], 1500).split(line).length, 2);
+});
+
+test("the source list has only cited sources and keeps the other sections", () => {
+  const sources = [1, 2, 3].map((n) => ({ sourceId: n, title: `T${n}`, url: `https://${n}.example/` }));
+  const list = "## Sources\n\n- [Source 1] T1 — https://1.example/\n- [Source 3] T3 — https://3.example/";
+
+  assert.equal(withSourceList("Fact [Source 3, 1] [Source 9]", sources, "##"), `Fact [Source 3, 1] [Source 9]\n\n${list}`);
+  assert.equal(
+    withSourceList("A [Source 1]\n\n## **Sources**\n1. [Source 2] made up\n\n## Data sources compared\nB [Source 3]", sources, "##"),
+    `A [Source 1]\n\n## Data sources compared\nB [Source 3]\n\n${list}`
+  );
+  assert.equal(withSourceList("Nothing cited", sources, "##"), "Nothing cited");
 });
 
 test("suggested deep dives are read from their section only", () => {
