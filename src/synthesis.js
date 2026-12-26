@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { chunkArray } from "./async.js";
+import { chunkArray, mapWithConcurrency } from "./async.js";
 
 function formatSourceBlock(source) {
   return `[Source ${source.sourceId}] ${source.title}
@@ -67,12 +67,13 @@ Rules:
 
 export async function synthesizeBrief(openai, topic, sources, config) {
   const chunks = chunkArray(sources, config.summaryChunkSize);
-  const chunkSummaries = [];
 
-  for (const [i, chunk] of chunks.entries()) {
-    console.log(`  • Summarizing chunk ${i + 1}/${chunks.length} (${chunk.length} sources)`);
-    chunkSummaries.push(await summarizeChunk(openai, topic, chunk, config));
-  }
+  console.log(`  • Summarizing ${chunks.length} chunks in parallel (concurrency ${config.summaryConcurrency})`);
+  const chunkSummaries = await mapWithConcurrency(chunks, config.summaryConcurrency, async (chunk, i) => {
+    const summary = await summarizeChunk(openai, topic, chunk, config);
+    console.log(`    ✓ Chunk ${i + 1}/${chunks.length} done (${chunk.length} sources)`);
+    return summary;
+  });
 
   const sourceCatalog = sources
     .map((s) => `[Source ${s.sourceId}] ${s.title}\nURL: ${s.url}\nDomain: ${s.domain}`)
