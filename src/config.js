@@ -74,7 +74,7 @@ export function buildConfig() {
     searchRetryAttempts:   envInt("SEARCH_RETRY_ATTEMPTS", 3, { min: 1, max: 8 }),
     retryBaseDelayMs:      envInt("RETRY_BASE_DELAY_MS", 500, { min: 100, max: 5000 }),
     minContentChars:       envInt("MIN_CONTENT_CHARS", 200, { min: 50, max: 2000 }),
-    maxCharsPerPage:       envInt("MAX_CHARS_PER_PAGE", 5000, { min: 500, max: 20000 }),
+    maxCharsPerPage:       envInt("MAX_CHARS_PER_PAGE", 7000, { min: 500, max: 20000 }),
     maxSourcesForSummary:  envInt("MAX_SOURCES_FOR_SUMMARY", 18, { min: 3, max: 40 }),
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
     summaryConcurrency:    envInt("SUMMARY_CONCURRENCY", 4, { min: 1, max: 10 }),
