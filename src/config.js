@@ -63,7 +63,7 @@ export function buildConfig() {
     llmSearchQueries:      envBoolean("LLM_SEARCH_QUERIES", true),
     openaiModel:           process.env.OPENAI_MODEL ?? "gpt-6-luna",
     reasoningEffort:       process.env.OPENAI_REASONING_EFFORT ?? "medium",
-    deepModel:             process.env.OPENAI_DEEP_MODEL ?? "gpt-6.1-sol",
+    deepModel:             process.env.OPENAI_DEEP_MODEL ?? "gpt-6.2-sol",
     deepReasoningEffort:   process.env.OPENAI_DEEP_REASONING_EFFORT ?? "high",
     followUps:             envBoolean("FOLLOW_UPS", true),
     deepDiveQueries:       envInt("DEEP_DIVE_QUERIES", 4, { min: 1, max: 8 }),

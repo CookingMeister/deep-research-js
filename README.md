@@ -24,7 +24,7 @@ Optional tuning (defaults shown):
 ```
 OPENAI_MODEL=gpt-6-luna
 OPENAI_REASONING_EFFORT=medium   # low | medium | high
-OPENAI_DEEP_MODEL=gpt-6.1-sol    # used for follow-up questions and deep dives
+OPENAI_DEEP_MODEL=gpt-6.2-sol    # used for follow-up questions and deep dives
 OPENAI_DEEP_REASONING_EFFORT=high
 FOLLOW_UPS=true                  # show the follow-up prompt after a run
 DEEP_DIVE_QUERIES=4
