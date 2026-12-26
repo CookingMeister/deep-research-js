@@ -1,5 +1,5 @@
 import { backoffDelayMs, sleep } from "./async.js";
-import { formatError, isRetriableError } from "./http.js";
+import { formatError, getErrorStatus, isRetriableError } from "./http.js";
 import { readCache, writeCache } from "./cache.js";
 import { exaSearch } from "./exa.js";
 import { describeTopic, runResponse } from "./synthesis.js";
@@ -217,28 +217,42 @@ async function searchWithRetry(provider, query, freshness, config, objective) {
   throw new Error(`Search failed for query: ${query}`);
 }
 
+// Set once Exa's rate limit outlasts the retries. Brave then goes first for the rest
+// of the run, so later searches don't wait for retries that are likely to fail too.
+let exaLimitReached = false;
+
+function searchProviders(config) {
+  if (config.searchProvider !== "exa" || !config.braveApiKey) return [config.searchProvider];
+  return exaLimitReached ? ["brave", "exa"] : ["exa", "brave"];
+}
+
 // Searches with the configured provider (with cache). If Exa keeps failing and a
-// Brave key is set, that query runs on Brave instead.
+// Brave key is set, the query runs on Brave instead. Without one, only Exa is tried.
 async function searchWithFallback(query, freshness, config, objective) {
-  const providers = [config.searchProvider];
-  if (config.searchProvider === "exa" && config.braveApiKey) providers.push("brave");
+  const providers = searchProviders(config);
+  const cacheKey = (provider) => JSON.stringify([
+    provider, query, config.searchResultsPerQuery, config.searchFreshnessDays,
+    ...(provider === "exa" && objective ? [objective] : []),
+  ]);
+
+  for (const provider of providers) {
+    const cached = readCache(config, "searches", cacheKey(provider), config.searchCacheTtlHours);
+    if (cached) return { results: cached.results, fromCache: true };
+  }
 
   let lastError;
   for (const [i, provider] of providers.entries()) {
-    const cacheKey = JSON.stringify([
-      provider, query, config.searchResultsPerQuery, config.searchFreshnessDays,
-      ...(provider === "exa" && objective ? [objective] : []),
-    ]);
-    const cached = readCache(config, "searches", cacheKey, config.searchCacheTtlHours);
-    if (cached) return { results: cached.results, fromCache: true };
-
     try {
       const response = await searchWithRetry(provider, query, freshness, config, objective);
-      writeCache(config, "searches", cacheKey, response);
+      writeCache(config, "searches", cacheKey(provider), response);
       return { results: response.results, fromCache: false };
     } catch (error) {
       lastError = error;
-      if (i < providers.length - 1) console.log(`    ⚠ ${formatError(error)}. Trying ${providers[i + 1]} for this query`);
+      const next = providers[i + 1];
+      if (!next) break;
+      const switching = provider === "exa" && getErrorStatus(error) === 429;
+      if (switching) exaLimitReached = true;
+      console.log(`    ⚠ ${formatError(error)}. ${switching ? `Using ${next} for the rest of this run` : `Trying ${next} for this query`}`);
     }
   }
   throw lastError;
@@ -256,8 +270,9 @@ export async function discoverCandidates(topic, config, openai, goal) {
 export async function discoverFromQueries(queries, config, options = {}) {
   const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set(), objective } = options;
   const freshness = buildFreshness(config.searchFreshnessDays);
-  const keyless = config.searchProvider === "exa" && !config.exaApiKey;
-  console.log(`  • Search provider: ${config.searchProvider}${keyless ? " (no API key)" : ""}`);
+  const [provider] = searchProviders(config);
+  const note = provider !== config.searchProvider ? " (Exa's limit was reached)" : provider === "exa" && !config.exaApiKey ? " (no API key)" : "";
+  console.log(`  • Search provider: ${provider}${note}`);
   if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
   let rawResultCount = 0;

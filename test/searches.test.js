@@ -30,8 +30,37 @@ describe("failed searches", { concurrency: 4 }, () => {
     assert.match(run.markdown[0], /query beta \(failed: Exa Search free rate limit reached\)/);
   });
 
-  test("runs only the failing search on Brave when a Brave key is set", async (t) => {
-    const run = await runApp(makeWorkspace(t), { env: { FAKE_EXA_FAIL: "query beta", BRAVE_API_KEY: "fake-brave" } });
+  test("uses Brave for the rest of the run once Exa's limit is reached", async (t) => {
+    const dir = makeWorkspace(t);
+    const env = { FAKE_EXA_FAIL: "query beta", BRAVE_API_KEY: "fake-brave" };
+    const run = await runApp(dir, { env, answers: ["1", ""] });
+
+    assert.equal(run.code, 0, run.output);
+    assert.deepEqual(run.to("exa-keyless").map((r) => r.query), ["test topic", "query alpha", "query beta", "query beta", "query beta"]);
+    assert.deepEqual(run.to("brave").map((r) => r.query), [
+      "query beta", "query gamma", "query delta",
+      "query alpha first", "query beta first", "query gamma first", "query delta first", // the deep dive
+    ]);
+    assert.equal(run.output.match(/Using brave for the rest of this run/g)?.length, 1);
+    assert.match(run.output, /Search provider: brave \(Exa's limit was reached\)/);
+    assert.doesNotMatch(run.markdown[0], /Search queries failed/);
+
+    // The next run finds the results of both in the cache.
+    const again = await runApp(dir, { env });
+    assert.equal(again.to("exa-keyless").length + again.to("brave").length, 0);
+  });
+
+  test("goes back to Exa for a search that fails on Brave", async (t) => {
+    const run = await runApp(makeWorkspace(t), { env: { FAKE_EXA_FAIL: "query beta", FAKE_BRAVE_FAIL: "all", BRAVE_API_KEY: "fake-brave" } });
+
+    assert.equal(run.code, 0, run.output);
+    assert.match(run.markdown[0], /- Search queries failed: 1\n/); // beta, which fails on both
+  });
+
+  test("runs only the failing search on Brave when the reason isn't Exa's limit", async (t) => {
+    const run = await runApp(makeWorkspace(t), {
+      env: { FAKE_EXA_FAIL: "query beta", FAKE_EXA_ERROR: "Something broke", BRAVE_API_KEY: "fake-brave" },
+    });
 
     assert.equal(run.code, 0, run.output);
     assert.deepEqual(run.to("brave").map((r) => r.query), ["query beta"]);
@@ -44,7 +73,7 @@ describe("failed searches", { concurrency: 4 }, () => {
     });
 
     assert.equal(run.code, 1);
-    assert.match(run.output, /Error: All 5 searches failed\. Last error: Brave Search HTTP 401/);
+    assert.match(run.output, /Error: All 5 searches failed\. Last error: Exa Search free rate limit reached/);
     assert.deepEqual(run.files, []);
   });
 });

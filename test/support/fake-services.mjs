@@ -3,13 +3,14 @@
 //
 // FAKE_LOG       file that gets one JSON line per request
 // FAKE_EXA_FAIL  "first" (only the first request), "all", or text matching the queries to fail
+// FAKE_EXA_ERROR  message for failed Exa searches without a key (default: rate limited)
 // FAKE_EXA_PAGES  "unavailable" (Exa can't read any page) or "limited" (first request rate limited)
 // FAKE_BRAVE_FAIL  "all" to fail every Brave request
 // FAKE_CHOICES   replies to "which deep dive next?", separated by |; "fail" for an error
 // FAKE_TTY       set to make the app show its interactive prompt
 import { appendFileSync } from "node:fs";
 
-const { FAKE_LOG, FAKE_EXA_FAIL, FAKE_EXA_PAGES, FAKE_BRAVE_FAIL, FAKE_CHOICES, FAKE_TTY } = process.env;
+const { FAKE_LOG, FAKE_EXA_FAIL, FAKE_EXA_ERROR, FAKE_EXA_PAGES, FAKE_BRAVE_FAIL, FAKE_CHOICES, FAKE_TTY } = process.env;
 if (FAKE_TTY) process.stdin.isTTY = true;
 
 const pageHits = new Map();
@@ -69,7 +70,7 @@ function exaMcp(body) {
   const { query, startPublishedDate, objective } = body.params.arguments;
   log({ service: "exa-keyless", query, startPublishedDate, objective });
   const result = exaFails(query)
-    ? { isError: true, content: [{ type: "text", text: "You've hit Exa's free MCP rate limit." }] }
+    ? { isError: true, content: [{ type: "text", text: FAKE_EXA_ERROR ?? "You've hit Exa's free MCP rate limit." }] }
     : { content: [{ type: "text", text: JSON.stringify({ results: searchResults(query) }) }] };
   return mcpReply(result);
 }

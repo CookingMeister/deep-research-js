@@ -33,7 +33,7 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 - **Exa with a key:** uses that account's credits. As of December 2026, Exa charges $7 per 1,000 searches plus $1 per 1,000 results beyond the first 10 of each search, so the default 5 searches of 15 results cost about 6 cents per run. Free accounts include $10 of credit a month. See [Exa pricing](https://exa.ai/pricing).
 - **Brave:** Brave no longer has a free query tier. It's $5 per 1,000 requests, with $5 of free credit each month (~1,000 searches), and a credit card is required. Each run uses `MAX_SEARCH_QUERIES` requests (5 by default), so the monthly credit covers roughly 200 runs.
 
-A search that still fails after its retries is skipped, and the report's diagnostics list it. With Exa, if `BRAVE_API_KEY` is also set, that search runs on Brave instead, using Brave credit.
+A search that still fails after its retries is skipped, and the report's diagnostics list it. With Exa, if `BRAVE_API_KEY` is also set, that search runs on Brave instead, using Brave credit. If the reason was Exa's rate limit, Brave is used for the rest of the run, and Exa only if Brave fails.
 
 Pages that refuse the app's request, need a browser, or are PDFs are read through Exa instead, with either search provider. Without a key this counts toward the same free rate limit; with one, Exa charges $1 per 1,000 pages (December 2026). Set `EXA_PAGE_FALLBACK=false` to skip those pages.
 
