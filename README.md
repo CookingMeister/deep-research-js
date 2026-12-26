@@ -100,6 +100,14 @@ Each follow-up is added to the same `.md` and `.html` report as it completes, wi
 
 Extracted page text, search results, and model-suggested queries are cached as small JSON files in `CACHE_DIR`. Re-running the same topic within the TTL makes no search requests and skips page downloads; a URL found by a different topic is also reused. Only the extracted text is stored (not raw HTML), roughly 150–300 KB per run. Expired entries are deleted at the start of each run. Delete the folder or set `CACHE_ENABLED=false` to bypass it.
 
+## Tests
+
+```bash
+npm test
+```
+
+The tests run the whole app against fake versions of Exa, Brave, OpenAI and web pages, so they need no API keys, make no network requests and cost nothing. GitHub runs them on every push to `main` and on pull requests.
+
 ## Dependencies
 
 | Package | Purpose |
