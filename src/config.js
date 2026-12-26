@@ -8,8 +8,13 @@ export function requireEnv(name) {
   return value;
 }
 
+// A blank setting counts as not set, so `NAME=` in .env keeps the default.
+function envText(name, fallback) {
+  return process.env[name]?.trim() || fallback;
+}
+
 export function getReportsDir() {
-  return resolve(process.env.REPORTS_DIR ?? "reports");
+  return resolve(envText("REPORTS_DIR", "reports"));
 }
 
 // Paths for one run's reports. The date and time keep earlier reports on the same topic.
@@ -52,7 +57,7 @@ function parseListEnv(name) {
 const SEARCH_PROVIDERS = ["exa", "brave"];
 
 function getSearchProvider() {
-  const provider = (process.env.SEARCH_PROVIDER || "exa").trim().toLowerCase();
+  const provider = envText("SEARCH_PROVIDER", "exa").toLowerCase();
   if (!SEARCH_PROVIDERS.includes(provider)) {
     throw new Error(`Unknown SEARCH_PROVIDER "${provider}". Use one of: ${SEARCH_PROVIDERS.join(", ")}`);
   }
@@ -80,18 +85,18 @@ export function buildConfig() {
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
     summaryConcurrency:    envInt("SUMMARY_CONCURRENCY", 4, { min: 1, max: 10 }),
     llmSearchQueries:      envBoolean("LLM_SEARCH_QUERIES", true),
-    scoutModel:            process.env.OPENAI_SCOUT_MODEL ?? "gpt-6.1-terra",
-    openaiModel:           process.env.OPENAI_MODEL ?? "gpt-6.2-sol",
-    reasoningEffort:       process.env.OPENAI_REASONING_EFFORT ?? "medium",
-    deepModel:             process.env.OPENAI_DEEP_MODEL ?? "gpt-6.2-sol",
-    deepReasoningEffort:   process.env.OPENAI_DEEP_REASONING_EFFORT ?? "high",
+    scoutModel:            envText("OPENAI_SCOUT_MODEL", "gpt-6.1-terra"),
+    openaiModel:           envText("OPENAI_MODEL", "gpt-6.2-sol"),
+    reasoningEffort:       envText("OPENAI_REASONING_EFFORT", "medium"),
+    deepModel:             envText("OPENAI_DEEP_MODEL", "gpt-6.2-sol"),
+    deepReasoningEffort:   envText("OPENAI_DEEP_REASONING_EFFORT", "high"),
     followUps:             envBoolean("FOLLOW_UPS", true),
     deepDiveQueries:       envInt("DEEP_DIVE_QUERIES", 4, { min: 1, max: 8 }),
     deepDiveCandidates:    envInt("DEEP_DIVE_FETCH_CANDIDATES", 15, { min: 3, max: 50 }),
     deepDiveMaxSources:    envInt("DEEP_DIVE_MAX_SOURCES", 10, { min: 2, max: 25 }),
     reportsDir:            getReportsDir(),
     cacheEnabled:          envBoolean("CACHE_ENABLED", true),
-    cacheDir:              resolve(process.env.CACHE_DIR ?? ".cache"),
+    cacheDir:              resolve(envText("CACHE_DIR", ".cache")),
     pageCacheTtlHours:     envInt("PAGE_CACHE_TTL_HOURS", 168, { min: 0, max: 8760 }),
     searchCacheTtlHours:   envInt("SEARCH_CACHE_TTL_HOURS", 24, { min: 0, max: 8760 }),
     extraSearchQueries:    parseListEnv("EXTRA_SEARCH_QUERIES"),

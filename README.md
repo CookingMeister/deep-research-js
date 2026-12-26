@@ -33,7 +33,7 @@ A search that still fails after its retries is skipped, and the report's diagnos
 
 Pages that refuse the app's request, need a browser, or are PDFs are read through Exa instead, with either search provider. Without a key this counts toward the same free rate limit; with one, Exa charges $1 per 1,000 pages (December 2026). Set `EXA_PAGE_FALLBACK=false` to skip those pages.
 
-Optional tuning (defaults shown):
+Optional tuning (defaults shown; a blank value also means the default):
 ```
 OPENAI_SCOUT_MODEL=gpt-6.1-terra # writes search queries and summarizes sources
 OPENAI_MODEL=gpt-6.2-sol         # writes the final brief

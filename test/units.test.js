@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { basename } from "node:path";
 import { test } from "node:test";
-import { createReportPaths } from "../src/config.js";
+import { buildConfig, createReportPaths } from "../src/config.js";
 import { selectPassages } from "../src/passages.js";
 import { buildHtmlReport } from "../src/report.js";
 import { parseSuggestedDeepDives, withSourceList } from "../src/synthesis.js";
@@ -11,6 +11,27 @@ test("costs count cached and cache-write tokens at their own prices", () => {
   const cost = estimateCost({ model: "gpt-6.2-sol", input: 1_000_000, cached: 200_000, cacheWrite: 300_000, output: 100_000 });
   assert.equal(cost.toFixed(4), (0.5 * 2 + 0.2 * 0.1 + 0.3 * 2.5 + 0.1 * 10).toFixed(4));
   assert.equal(estimateCost({ model: "unknown", input: 1, cached: 0, cacheWrite: 0, output: 1 }), null);
+});
+
+test("blank settings use their defaults", () => {
+  const names = [
+    "OPENAI_SCOUT_MODEL", "OPENAI_MODEL", "OPENAI_REASONING_EFFORT", "OPENAI_DEEP_MODEL",
+    "OPENAI_DEEP_REASONING_EFFORT", "REPORTS_DIR", "CACHE_DIR", "SEARCH_PROVIDER",
+  ];
+  const original = { ...process.env };
+  try {
+    for (const name of names) delete process.env[name];
+    const defaults = buildConfig();
+    for (const blank of ["", "  "]) {
+      for (const name of names) process.env[name] = blank;
+      assert.deepEqual(buildConfig(), defaults);
+    }
+  } finally {
+    for (const name of names) {
+      if (original[name] === undefined) delete process.env[name];
+      else process.env[name] = original[name];
+    }
+  }
 });
 
 test("report names combine the topic, date and time", () => {
