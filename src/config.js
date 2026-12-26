@@ -32,6 +32,12 @@ function envInt(name, fallback, bounds = {}) {
   return value;
 }
 
+function envBoolean(name, fallback) {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  return ["1", "true", "yes", "on"].includes(raw.toLowerCase());
+}
+
 function parseListEnv(name) {
   const raw = process.env[name];
   if (!raw) return [];
@@ -52,6 +58,7 @@ export function buildConfig() {
     maxCharsPerPage:       envInt("MAX_CHARS_PER_PAGE", 5000, { min: 500, max: 20000 }),
     maxSourcesForSummary:  envInt("MAX_SOURCES_FOR_SUMMARY", 18, { min: 3, max: 40 }),
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
+    llmSearchQueries:      envBoolean("LLM_SEARCH_QUERIES", true),
     openaiModel:           process.env.OPENAI_MODEL ?? "gpt-6-luna",
     reasoningEffort:       process.env.OPENAI_REASONING_EFFORT ?? "medium",
     reportsDir:            getReportsDir(),

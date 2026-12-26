@@ -32,7 +32,7 @@ function extractResponseText(data) {
   return text;
 }
 
-async function runResponse(openai, { system, user, model, reasoningEffort }) {
+export async function runResponse(openai, { system, user, model, reasoningEffort }) {
   const response = await openai.responses.create({
     model,
     reasoning: { effort: reasoningEffort },

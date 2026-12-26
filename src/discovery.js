@@ -1,5 +1,6 @@
 import { backoffDelayMs, sleep } from "./async.js";
 import { formatError, isRetriableError } from "./http.js";
+import { runResponse } from "./synthesis.js";
 
 const TRACKING_PARAM_PREFIXES = ["utm_"];
 const TRACKING_PARAMS = new Set([
@@ -18,10 +19,9 @@ function uniquePreservingOrder(values) {
   return unique;
 }
 
-function buildSearchQueries(topic, config) {
+function templatedQueries(topic) {
   const year = new Date().getFullYear();
-  const templatedQueries = [
-    topic,
+  return [
     `${topic} latest developments`,
     `${topic} ${year} trends`,
     `${topic} expert analysis`,
@@ -29,9 +29,47 @@ function buildSearchQueries(topic, config) {
     `${topic} case studies`,
     `${topic} adoption challenges`,
   ];
+}
 
-  return uniquePreservingOrder([...templatedQueries, ...config.extraSearchQueries])
-    .slice(0, config.maxSearchQueries);
+async function suggestQueries(openai, topic, count, config) {
+  const text = await runResponse(openai, {
+    model: config.openaiModel,
+    reasoningEffort: config.reasoningEffort,
+    system: `You write web search queries for a research assistant.
+
+Rules:
+- Return exactly ${count} queries, one per line, no numbering, bullets, quotes, or commentary.
+- Each query should target a different angle of the topic (e.g. official docs, how-tos, comparisons, known problems, recent news).
+- Keep queries short (3-10 words) and phrased the way a person types into a search engine.
+- Today's date is ${new Date().toISOString().slice(0, 10)}; prefer recent framing when the topic is time-sensitive.`,
+    user: `Research topic: "${topic}"`,
+  });
+
+  return text
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").replace(/^["']|["']$/g, "").trim())
+    .filter(Boolean)
+    .slice(0, count);
+}
+
+async function buildSearchQueries(topic, config, openai) {
+  const slots = Math.max(0, config.maxSearchQueries - 1 - config.extraSearchQueries.length);
+  let generated = [];
+
+  if (config.llmSearchQueries && slots > 0) {
+    try {
+      generated = await suggestQueries(openai, topic, slots, config);
+    } catch (error) {
+      console.log(`  ⚠ Query suggestion failed, using templates — ${formatError(error)}`);
+    }
+  }
+
+  return uniquePreservingOrder([
+    topic,
+    ...config.extraSearchQueries,
+    ...generated,
+    ...templatedQueries(topic),
+  ]).slice(0, config.maxSearchQueries);
 }
 
 function canonicalizeUrl(rawUrl) {
@@ -151,8 +189,8 @@ async function searchWithRetry(query, numResults, apiKey, maxAttempts, baseDelay
   throw new Error(`Search failed for query: ${query}`);
 }
 
-export async function discoverCandidates(topic, config, braveApiKey) {
-  const queries = buildSearchQueries(topic, config);
+export async function discoverCandidates(topic, config, braveApiKey, openai) {
+  const queries = await buildSearchQueries(topic, config, openai);
   const candidates = [];
   let rawResultCount = 0;
 

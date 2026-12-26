@@ -29,7 +29,7 @@ export async function main() {
   // ── Step 1: Search + Discover ──────────────────────────────────────────────
   console.log("── Step 1: Search + Discover ───────────────");
 
-  const discovery = await discoverCandidates(topic, config, braveApiKey);
+  const discovery = await discoverCandidates(topic, config, braveApiKey, openai);
 
   console.log(
     `\nDiscovery summary: ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`

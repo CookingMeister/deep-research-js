@@ -36,6 +36,7 @@ MIN_CONTENT_CHARS=200
 MAX_CHARS_PER_PAGE=5000
 MAX_SOURCES_FOR_SUMMARY=18
 SUMMARY_CHUNK_SIZE=6
+LLM_SEARCH_QUERIES=true          # model suggests search queries; false = fixed templates
 EXTRA_SEARCH_QUERIES=my custom query|another query
 REPORTS_DIR=reports
 ```
@@ -77,5 +78,6 @@ Changes in this version:
 - Brave Search API replaces Browserbase Search
 - Node's built-in `fetch` replaces Browserbase Fetch
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
+- Model-suggested search queries instead of fixed templates
 - Configurable reasoning effort
 - Styled HTML report alongside the markdown report, saved to a reports folder
