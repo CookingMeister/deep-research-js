@@ -50,7 +50,7 @@ export async function main() {
       const progress = `[${index + 1}/${discovery.selectedCandidates.length}]`;
 
       if (outcome.ok) {
-        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars)`);
+        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars, ${outcome.page.extractor})`);
       } else {
         const status = outcome.statusCode ? ` [${outcome.statusCode}]` : "";
         console.log(`  ✗ ${progress} ${candidate.title}${status} — ${outcome.reason}`);

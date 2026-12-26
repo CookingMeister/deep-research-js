@@ -60,7 +60,9 @@ Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./repo
 | Package | Purpose |
 |---|---|
 | `openai` | OpenAI Responses API client |
-| `node-html-parser` | HTML → plain text extraction |
+| `@mozilla/readability` | Isolates the main article content (Firefox Reader View engine) |
+| `linkedom` | Lightweight DOM for Readability to run on |
+| `node-html-parser` | HTML → plain text extraction, and fallback when Readability finds no article |
 | `dotenv` | Loads `.env` |
 
 Search calls the Brave Search API and pages are fetched with Node's built-in `fetch`.
@@ -74,6 +76,6 @@ Changes in this version:
 - Rewritten in plain JavaScript (ES modules, no build step)
 - Brave Search API replaces Browserbase Search
 - Node's built-in `fetch` replaces Browserbase Fetch
-- `node-html-parser` replaces `cheerio` for HTML text extraction
+- Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Configurable reasoning effort
 - Styled HTML report alongside the markdown report, saved to a reports folder

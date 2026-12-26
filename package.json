@@ -11,7 +11,9 @@
     "research": "node index.js"
   },
   "dependencies": {
+    "@mozilla/readability": "^0.6.0",
     "dotenv": "^18.0.5",
+    "linkedom": "^0.18.13",
     "node-html-parser": "^9.0.4",
     "openai": "^7.28.0"
   }

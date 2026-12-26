@@ -1,4 +1,6 @@
 import { parse } from "node-html-parser";
+import { Readability } from "@mozilla/readability";
+import { parseHTML } from "linkedom";
 import { backoffDelayMs, sleep } from "./async.js";
 import { formatError, getErrorStatus, isRetriableError, shouldRetryStatus } from "./http.js";
 
@@ -13,7 +15,7 @@ function normalizeWhitespace(text) {
     .trim();
 }
 
-function extractTextFromHtml(html) {
+function extractBlockText(html) {
   const root = parse(html);
 
   const NOISE = ["script", "style", "noscript", "nav", "footer", "header", "aside", "form", "button", "svg", "canvas", "iframe"];
@@ -29,6 +31,25 @@ function extractTextFromHtml(html) {
 
   const fallback = root.querySelector("body")?.text ?? root.text;
   return normalizeWhitespace(blockText.length >= 300 ? blockText : fallback);
+}
+
+// Mozilla Readability (Firefox Reader View) isolates the main article body.
+// Its HTML output is run through extractBlockText to keep paragraph breaks.
+function extractWithReadability(html) {
+  try {
+    const { document } = parseHTML(html);
+    const article = new Readability(document, { charThreshold: 300 }).parse();
+    if (!article?.content) return null;
+    return extractBlockText(article.content);
+  } catch {
+    return null;
+  }
+}
+
+function extractTextFromHtml(html) {
+  const readable = extractWithReadability(html);
+  if (readable && readable.length >= 300) return { text: readable, extractor: "readability" };
+  return { text: extractBlockText(html), extractor: "fallback" };
 }
 
 function isSupportedContentType(contentType) {
@@ -50,7 +71,7 @@ function extractText(content, contentType) {
   if (n.includes("html") || content.trimStart().startsWith("<!DOCTYPE") || content.includes("<html")) {
     return extractTextFromHtml(content);
   }
-  return normalizeWhitespace(content);
+  return { text: normalizeWhitespace(content), extractor: "plain" };
 }
 
 function truncateText(text, maxChars) {
@@ -139,7 +160,7 @@ export async function fetchCandidateWithRetry(candidate, config) {
         };
       }
 
-      const extractedText = extractText(response.content, response.contentType);
+      const { text: extractedText, extractor } = extractText(response.content, response.contentType);
 
       if (extractedText.length < config.minContentChars) {
         return {
@@ -163,6 +184,7 @@ export async function fetchCandidateWithRetry(candidate, config) {
           domain: candidate.domain,
           query: candidate.query,
           extractedCharCount: extractedText.length,
+          extractor,
           content: truncateText(extractedText, config.maxCharsPerPage),
         },
       };
