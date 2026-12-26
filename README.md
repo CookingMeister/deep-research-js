@@ -1,4 +1,4 @@
-# Research App
+# Deep Research
 
 A command-line tool that researches a topic on the web and writes a cited report in Markdown and HTML. It searches with Exa (no API key needed) or Brave, reads the pages it finds, and uses OpenAI to write the report.
 
