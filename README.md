@@ -1,6 +1,6 @@
 # Research App
 
-Web research brief generator. Searches with Exa (no API key needed) or the Brave Search API, fetches pages with native `fetch`, synthesizes a structured markdown report with OpenAI.
+Web research brief generator. Searches with Exa (no API key needed) or the Brave Search API, fetches pages with native `fetch`, and writes a cited report in Markdown and HTML with OpenAI.
 
 ![HTML report on the official TrueNAS plugin for Proxmox VE 9: a table of contents on the left, and an executive summary and key findings with linked sources on the right](docs/report.png)
 
@@ -12,7 +12,10 @@ Requires Node 22+.
 
 ```bash
 npm install
+cp .env.example .env
 ```
+
+Then open `.env` and put in your OpenAI API key. Everything else in it is optional.
 
 ## Environment Variables
 
@@ -29,9 +32,11 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 | Exa with a key | `EXA_API_KEY` ([create one](https://dashboard.exa.ai/api-keys)) | Paid by usage, higher limits |
 | Brave | `SEARCH_PROVIDER=brave` and `BRAVE_API_KEY` ([create one](https://brave.com/search/api)) | Paid by usage |
 
-- **Exa, no key:** uses [Exa's hosted MCP server](https://docs.exa.ai/reference/exa-mcp). The free rate limit isn't published and is easy to hit briefly; the app retries, but heavy use may still hit it. It needs a direct IPv4 connection and isn't available through Exa's EU endpoint.
-- **Exa with a key:** uses that account's credits. As of December 2026, Exa charges $7 per 1,000 searches plus $1 per 1,000 results beyond the first 10 of each search, so the default 5 searches of 15 results cost about 6 cents per run. Free accounts include $10 of credit a month. See [Exa pricing](https://exa.ai/pricing).
-- **Brave:** Brave no longer has a free query tier. It's $5 per 1,000 requests, with $5 of free credit each month (~1,000 searches), and a credit card is required. Each run uses `MAX_SEARCH_QUERIES` requests (5 by default), so the monthly credit covers roughly 200 runs.
+- **Exa, no key:** uses [Exa's hosted MCP server](https://docs.exa.ai/reference/exa-mcp). The free rate limit isn't published and is easy to hit. The app retries, but the limit can last for a whole run, so add a key if you use the app often. It needs a direct IPv4 connection and isn't available through Exa's EU endpoint.
+- **Exa with a key:** uses that account's credits. As of December 2026, Exa charges $7 per 1,000 searches plus $1 per 1,000 results beyond the first 10 of each search, so a search with the default 15 results costs 1.2 cents: about 6 cents for a run's first 5 searches, and 5 cents for each deep dive. Free accounts include $10 of credit a month, enough for about 60 runs with two deep dives each. See [Exa pricing](https://exa.ai/pricing).
+- **Brave:** Brave no longer has a free query tier. As of December 2026, it's $5 per 1,000 requests, with $5 of free credit each month (~1,000 searches), and a credit card is required. That covers roughly 200 runs without deep dives, or 75 with two each.
+
+By default, a run makes 5 searches (`MAX_SEARCH_QUERIES`) and each deep dive makes 4 more (`DEEP_DIVE_QUERIES`).
 
 A search that still fails after its retries is skipped, and the report's diagnostics list it. With Exa, if `BRAVE_API_KEY` is also set, that search runs on Brave instead, using Brave credit. If the reason was Exa's rate limit, Brave is used for the rest of the run, and Exa only if Brave fails.
 
@@ -40,7 +45,7 @@ Pages that refuse the app's request, need a browser, or are PDFs are read throug
 Optional tuning (defaults shown; a blank value also means the default):
 ```
 OPENAI_SCOUT_MODEL=gpt-6.1-terra # writes search queries and summarizes sources
-OPENAI_MODEL=gpt-6.2-sol         # writes the final brief
+OPENAI_MODEL=gpt-6.2-sol         # writes the final brief and chooses automatic deep dives
 OPENAI_REASONING_EFFORT=medium   # low | medium | high
 OPENAI_DEEP_MODEL=gpt-6.2-sol    # used for follow-up questions and deep dives
 OPENAI_DEEP_REASONING_EFFORT=high
@@ -115,6 +120,8 @@ node index.js --auto "sqlite vs postgresql for small web apps"     # up to 2 dee
 node index.js --auto=3 "sqlite vs postgresql for small web apps"   # up to 3, at most 5
 ```
 
+The options also work with npm, after an extra `--`: `npm run research -- --auto "your topic"`.
+
 Before each one, `OPENAI_MODEL` reads the report so far and picks the gap that matters most: a suggested deep dive or a question of its own. It stops early if more research would add little. Each section says why it was chosen, and the report is saved after each one. The brief at the top isn't rewritten afterwards.
 
 Every automatic deep dive costs about as much as one you start yourself, plus one call to choose it. Set `AUTO_DEEP_DIVES` to run them every time; `--auto=0` skips them for one run. They also run without an interactive terminal, but not when you reopen a report.
@@ -142,7 +149,7 @@ Follow-ups are added to the same report files, and its token totals continue. Th
 
 ## Caching
 
-Extracted page text, search results, and model-suggested queries are cached as small JSON files in `CACHE_DIR`. Re-running the same topic within the TTL makes no search requests and skips page downloads; a URL found by a different topic is also reused. Only the extracted text is stored (not raw HTML), roughly 150–300 KB per run. Expired entries are deleted at the start of each run. Delete the folder or set `CACHE_ENABLED=false` to bypass it.
+Extracted page text, search results, and model-suggested queries are cached as small JSON files in `CACHE_DIR`. Re-running the same topic within the TTL makes no search requests and skips page downloads; a URL found by a different topic is also reused. Only the extracted text is stored (not raw HTML), usually 150–300 KB per run, or more when it includes very long pages. Expired entries are deleted at the start of each run. Delete the folder or set `CACHE_ENABLED=false` to bypass it.
 
 ## Tests
 
