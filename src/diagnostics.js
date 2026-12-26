@@ -1,5 +1,6 @@
 export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, includedSources) {
   const successfulFetches = outcomes.filter((o) => o.ok).length;
+  const recovered = outcomes.filter((o) => o.ok && o.page.extractor === "exa").length;
   const failedFetches = outcomes.filter((o) => !o.ok);
   const failedSearches = new Map(discovery.failedQueries.map((f) => [f.query, f.reason]));
   const domains = new Set(includedSources.map((s) => s.domain));
@@ -13,6 +14,7 @@ export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, in
     `- Unique URLs after canonicalization + dedupe: ${discovery.uniqueCandidates.length}`,
     `- Candidates selected for fetch: ${discovery.selectedCandidates.length}`,
     `- Successful fetches: ${successfulFetches}`,
+    ...(recovered > 0 ? [`- Pages read through Exa: ${recovered}`] : []),
     `- Failed/skipped fetches: ${failedFetches.length}`,
     `- Sources included in synthesis: ${includedSources.length}`,
     `- Distinct domains in synthesis: ${domains.size}`,

@@ -1,10 +1,11 @@
-// With EXA_API_KEY, searches use Exa's API and that account's credits and limits.
-// Without it, they use Exa's hosted MCP server, which allows keyless search at a
-// free rate limit.
-// Docs: https://exa.ai/docs/reference/search and https://docs.exa.ai/reference/exa-mcp
-const API_ENDPOINT = "https://api.exa.ai/search";
-const TOOL = "web_search_advanced_exa"; // unlike the basic tool, supports a start date
-const MCP_ENDPOINT = `https://mcp.exa.ai/mcp?tools=${TOOL}`;
+// With EXA_API_KEY, requests use Exa's API and that account's credits and limits.
+// Without it, they use Exa's hosted MCP server, which allows keyless search and
+// page reading at a free rate limit.
+// Docs: https://exa.ai/docs/reference/search, https://exa.ai/docs/reference/get-contents
+// and https://docs.exa.ai/reference/exa-mcp
+const API_URL = "https://api.exa.ai";
+const MCP_URL = "https://mcp.exa.ai/mcp";
+const MAX_PAGE_CHARS = 40_000; // the most the keyless tool returns in one call
 
 function exaError(message, status) {
   const err = new Error(`Exa Search ${message}`);
@@ -31,18 +32,8 @@ function toResults(data) {
   };
 }
 
-export async function exaSearch(query, numResults, startPublishedDate, apiKey) {
-  return apiKey
-    ? searchWithKey(query, numResults, startPublishedDate, apiKey)
-    : searchKeyless(query, numResults, startPublishedDate);
-}
-
-async function searchWithKey(query, numResults, startPublishedDate, apiKey) {
-  // No page contents requested: they cost extra and pages are fetched separately.
-  const body = { query, numResults, type: "auto" };
-  if (startPublishedDate) body.startPublishedDate = startPublishedDate;
-
-  const res = await fetch(API_ENDPOINT, {
+async function callApi(path, body, apiKey) {
+  const res = await fetch(`${API_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": apiKey },
     body: JSON.stringify(body),
@@ -54,25 +45,17 @@ async function searchWithKey(query, numResults, startPublishedDate, apiKey) {
     throw exaError(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ""}`, res.status);
   }
 
-  return toResults(await res.json());
+  return res.json();
 }
 
-async function searchKeyless(query, numResults, startPublishedDate) {
-  const args = { query, numResults, textMaxCharacters: 1 }; // pages are fetched separately
-  if (startPublishedDate) args.startPublishedDate = startPublishedDate;
-
-  const res = await fetch(MCP_ENDPOINT, {
+async function callMcpTool(name, args) {
+  const res = await fetch(`${MCP_URL}?tools=${name}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Accept": "application/json, text/event-stream",
     },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: TOOL, arguments: args },
-    }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
     signal: AbortSignal.timeout(30_000),
   });
 
@@ -89,5 +72,32 @@ async function searchKeyless(query, numResults, startPublishedDate) {
     throw exaError(`failed: ${message.slice(0, 200)}`, 400);
   }
 
-  return toResults(JSON.parse(text));
+  return text;
+}
+
+export async function exaSearch(query, numResults, startPublishedDate, apiKey) {
+  const dates = startPublishedDate ? { startPublishedDate } : {};
+
+  // Page contents are left out: pages are fetched separately, and Exa charges for them.
+  if (apiKey) return toResults(await callApi("/search", { query, numResults, type: "auto", ...dates }, apiKey));
+
+  // Unlike the basic search tool, this one supports a start date.
+  return toResults(JSON.parse(await callMcpTool("web_search_advanced_exa", { query, numResults, textMaxCharacters: 1, ...dates })));
+}
+
+// Returns the text of a web page or PDF, or throws if Exa can't read it.
+export async function exaPageText(url, apiKey) {
+  if (apiKey) {
+    const data = await callApi("/contents", { urls: [url], text: { maxCharacters: MAX_PAGE_CHARS } }, apiKey);
+    const text = data.results?.[0]?.text;
+    if (!text) throw exaError(`couldn't read the page: ${data.statuses?.[0]?.error?.tag ?? "no text"}`, 400);
+    return text;
+  }
+
+  // The tool puts the title, URL, date and author above the text, and a note below it when cut short.
+  const reply = await callMcpTool("web_fetch_exa", { urls: [url], maxCharacters: MAX_PAGE_CHARS });
+  return reply
+    .replace(/^# .*\nURL: .*\n(?:(?:Published|Author): .*\n)*/, "")
+    .replace(/\n\[Showing characters [^\]]*\]\s*$/, "")
+    .trim();
 }

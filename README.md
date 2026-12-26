@@ -31,6 +31,8 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 
 A search that still fails after its retries is skipped, and the report's diagnostics list it. With Exa, if `BRAVE_API_KEY` is also set, that search runs on Brave instead, using Brave credit.
 
+Pages that refuse the app's request, need a browser, or are PDFs are read through Exa instead, with either search provider. Without a key this counts toward the same free rate limit; with one, Exa charges $1 per 1,000 pages (December 2026). Set `EXA_PAGE_FALLBACK=false` to skip those pages.
+
 Optional tuning (defaults shown):
 ```
 OPENAI_SCOUT_MODEL=gpt-6.1-terra # writes search queries and summarizes sources
@@ -44,6 +46,7 @@ DEEP_DIVE_FETCH_CANDIDATES=15
 DEEP_DIVE_MAX_SOURCES=10
 SEARCH_PROVIDER=exa              # exa | brave
 EXA_API_KEY=                     # optional; Exa works without it
+EXA_PAGE_FALLBACK=true           # read blocked pages and PDFs through Exa
 BRAVE_API_KEY=                   # required for SEARCH_PROVIDER=brave; optional fallback for exa
 SEARCH_RESULTS_PER_QUERY=15
 MAX_SEARCH_QUERIES=5
@@ -131,6 +134,7 @@ Changes in this version:
 - Exa or the Brave Search API replaces Browserbase Search, with a configurable freshness window
 - Node's built-in `fetch` replaces Browserbase Fetch
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
+- Blocked pages and PDFs are read through Exa
 - Long pages are cut to their most relevant passages instead of their first part
 - Model-suggested search queries instead of fixed templates
 - Separate scout model for search queries and source summaries

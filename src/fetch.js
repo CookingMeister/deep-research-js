@@ -3,6 +3,7 @@ import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { backoffDelayMs, sleep } from "./async.js";
 import { readCache, writeCache } from "./cache.js";
+import { exaPageText } from "./exa.js";
 import { formatError, getErrorStatus, isRetriableError, shouldRetryStatus } from "./http.js";
 import { selectPassages } from "./passages.js";
 
@@ -145,12 +146,38 @@ export async function fetchCandidateWithRetry(candidate, config, queries) {
     };
   }
 
-  const outcome = await fetchAndExtract(candidate, config, queries);
+  let outcome = await fetchAndExtract(candidate, config, queries);
+  if (!outcome.ok && config.exaPageFallback) outcome = await recoverWithExa(outcome, config, queries);
   if (outcome.ok) {
     writeCache(config, "pages", candidate.canonicalUrl, { text: outcome.extractedText, extractor: outcome.page.extractor });
     delete outcome.extractedText;
   }
   return outcome;
+}
+
+// Pages that block the app, need a browser or aren't HTML (such as PDFs) can often be read
+// through Exa. Returns the original failure if not. Missing pages aren't worth asking for.
+async function recoverWithExa(failure, config, queries) {
+  if (failure.statusCode === 404 || failure.statusCode === 410) return failure;
+  const { candidate } = failure;
+
+  for (let attempt = 1; attempt <= config.searchRetryAttempts; attempt++) {
+    try {
+      const extractedText = normalizeWhitespace(await exaPageText(candidate.url, config.exaApiKey));
+      if (extractedText.length < config.minContentChars) return failure;
+      return {
+        ok: true,
+        candidate,
+        attempts: failure.attempts,
+        extractedText,
+        page: buildPage(candidate, extractedText, "exa", config, queries),
+      };
+    } catch (error) {
+      if (!isRetriableError(error)) return failure;
+      if (attempt < config.searchRetryAttempts) await sleep(backoffDelayMs(attempt, config.retryBaseDelayMs));
+    }
+  }
+  return failure;
 }
 
 async function fetchAndExtract(candidate, config, queries) {

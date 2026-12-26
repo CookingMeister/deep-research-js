@@ -3,15 +3,19 @@
 //
 // FAKE_LOG       file that gets one JSON line per request
 // FAKE_EXA_FAIL  "first" (only the first request), "all", or text matching the queries to fail
+// FAKE_EXA_PAGES  "unavailable" (Exa can't read any page) or "limited" (first request rate limited)
 // FAKE_BRAVE_FAIL  "all" to fail every Brave request
 // FAKE_TTY       set to make the app show its interactive prompt
 import { appendFileSync } from "node:fs";
 
-const { FAKE_LOG, FAKE_EXA_FAIL, FAKE_BRAVE_FAIL, FAKE_TTY } = process.env;
+const { FAKE_LOG, FAKE_EXA_FAIL, FAKE_EXA_PAGES, FAKE_BRAVE_FAIL, FAKE_TTY } = process.env;
 if (FAKE_TTY) process.stdin.isTTY = true;
 
 const pageHits = new Map();
 let exaRequests = 0;
+let exaPageRequests = 0;
+
+const EXA_PAGE_TEXT = `Text of a page that only Exa could read. ${"It has plenty of ordinary words. ".repeat(12)}`;
 
 const log = (entry) => appendFileSync(FAKE_LOG, `${JSON.stringify(entry)}\n`);
 const json = (data, status = 200) => Response.json(data, { status });
@@ -22,6 +26,8 @@ function searchResults(query) {
     ...Array.from({ length: 6 }, (_, i) => ({ title: `Result ${i} for ${query}`, url: `https://site${i}.example/${slug}/?utm_source=x` })),
     { title: "Missing page", url: "https://gone.example/missing" },
     { title: "Flaky page", url: "https://flaky.example/page" },
+    { title: "Blocked page", url: "https://blocked.example/page" },
+    { title: "PDF paper", url: "https://papers.example/paper.pdf" },
   ];
 }
 
@@ -32,15 +38,38 @@ function exaFails(query) {
   return FAKE_EXA_FAIL === "all" || query.includes(FAKE_EXA_FAIL);
 }
 
+function mcpReply(result) {
+  return new Response(`event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 1, result })}\n\n`, {
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
+function exaPage(url) {
+  log({ service: "exa-page", url });
+  exaPageRequests++;
+  if (FAKE_EXA_PAGES === "limited" && exaPageRequests === 1) {
+    return mcpReply({ isError: true, content: [{ type: "text", text: "You've hit Exa's free MCP rate limit." }] });
+  }
+  if (FAKE_EXA_PAGES === "unavailable") {
+    return mcpReply({ isError: true, content: [{ type: "text", text: `Error fetching URL(s): ${url}: SOURCE_NOT_AVAILABLE` }] });
+  }
+  const text = `# Page title\nURL: ${url}\nPublished: 2026-01-01\nAuthor: Someone\n\n${EXA_PAGE_TEXT}\n\n[Showing characters 0 to 500. Call web_fetch_exa with this URL and offset=500 to read more.]`;
+  return mcpReply({ content: [{ type: "text", text }] });
+}
+
+function exaContents(body, headers) {
+  log({ service: "exa-contents", key: headers.get("x-api-key"), url: body.urls[0] });
+  return json({ results: [{ url: body.urls[0], text: EXA_PAGE_TEXT }], statuses: [{ id: body.urls[0], status: "success" }] });
+}
+
 function exaMcp(body) {
+  if (body.params.name === "web_fetch_exa") return exaPage(body.params.arguments.urls[0]);
   const { query, startPublishedDate } = body.params.arguments;
   log({ service: "exa-keyless", query, startPublishedDate });
   const result = exaFails(query)
     ? { isError: true, content: [{ type: "text", text: "You've hit Exa's free MCP rate limit." }] }
     : { content: [{ type: "text", text: JSON.stringify({ results: searchResults(query) }) }] };
-  return new Response(`event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 1, result })}\n\n`, {
-    headers: { "content-type": "text/event-stream" },
-  });
+  return mcpReply(result);
 }
 
 function exaApi(body, headers) {
@@ -87,6 +116,8 @@ function webPage(url) {
   const hits = (pageHits.get(url.href) ?? 0) + 1;
   pageHits.set(url.href, hits);
   if (url.hostname === "gone.example") return new Response("gone", { status: 404 });
+  if (url.hostname === "blocked.example") return new Response("no bots", { status: 403 });
+  if (url.hostname === "papers.example") return new Response("%PDF-1.7", { headers: { "content-type": "application/pdf" } });
   if (url.hostname === "flaky.example" && hits === 1) return new Response("busy", { status: 503 });
   const paragraphs = "<p>This paragraph has enough ordinary words to be treated as the text of a real article.</p>".repeat(12);
   if (url.hostname === "site5.example") {
@@ -107,7 +138,7 @@ globalThis.fetch = async (input, init) => {
 
   switch (url.hostname) {
     case "mcp.exa.ai": return exaMcp(await body());
-    case "api.exa.ai": return exaApi(await body(), request.headers);
+    case "api.exa.ai": return (url.pathname === "/contents" ? exaContents : exaApi)(await body(), request.headers);
     case "api.search.brave.com": return brave(url, request.headers);
     case "api.openai.com": return openai(await body());
   }
