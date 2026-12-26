@@ -58,5 +58,7 @@ export async function runApp(cwd, { env = {}, topic = "test topic", answers = nu
   const files = existsSync(reportsDir) ? readdirSync(reportsDir).sort() : [];
   const markdown = files.filter((f) => f.endsWith(".md")).map((f) => readFileSync(join(reportsDir, f), "utf-8"));
 
-  return { code, output, files, markdown, requests, to: (service) => requests.filter((r) => r.service === service) };
+  const html = files.filter((f) => f.endsWith(".html")).map((f) => readFileSync(join(reportsDir, f), "utf-8"));
+
+  return { code, output, files, markdown, html, requests, to: (service) => requests.filter((r) => r.service === service) };
 }

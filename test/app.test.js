@@ -121,4 +121,5 @@ test("follow-ups are added to the same report", async (t) => {
   assert.equal(run.markdown[0].match(/^## Deep Dive: /gm)?.length, 2);
   assert.match(run.markdown[0], /^## Follow-up: what about cost\?$/m);
   assert.equal(run.to("openai").filter((r) => r.model === "deep").length, 3);
+  assert.match(run.html[0], /href="https:\/\/site0\.example\/[^"]+" title="[^"]+"[^>]*>Source 1<\/a>/);
 });

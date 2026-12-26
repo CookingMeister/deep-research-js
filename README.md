@@ -81,7 +81,7 @@ node index.js "rust vs go for backend services"
 
 Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./reports`) as both:
 - a `.md` report
-- a styled single-page `.html` report powered by Tailwind CSS
+- a styled single-page `.html` report powered by Tailwind CSS, with citations linked to their sources
 
 File names include the topic, date and time, so running a topic again keeps the earlier report.
 

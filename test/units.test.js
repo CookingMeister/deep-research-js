@@ -59,6 +59,21 @@ test("the HTML report keeps nested lists and code blocks in list items", () => {
   assert.equal(html.match(/<li/g).length, 3);
 });
 
+test("the HTML report links citations to their sources", () => {
+  const sources = [
+    { sourceId: 1, title: 'One "quoted"', url: "https://one.example/?a=1&b=2" },
+    { sourceId: 2, title: "Two", url: "https://two.example/" },
+  ];
+  const render = (markdown) => renderHtml(markdown, { sources });
+  const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+
+  assert.deepEqual(hrefs(render("Fact [Source 1] **[Source 2]**")), ["https://one.example/?a=1&amp;b=2", "https://two.example/"]);
+  assert.match(render("Fact [Source 1]"), /title="One &quot;quoted&quot;"[^>]*>Source 1<\/a>\]/);
+  assert.deepEqual(hrefs(render("Both [Source 1, 2] and [2][1]")).length, 4);
+  assert.deepEqual(hrefs(render("Unknown [Source 9], code `[Source 1]`, index a[0]")), []);
+  assert.deepEqual(hrefs(render("A [2](https://other.example/) link")), ["https://other.example/"]);
+});
+
 test("the HTML report links URLs with several parameters correctly", () => {
   assert.match(renderHtml("See https://a.example/?x=1&y=2 now"), /href="https:\/\/a\.example\/\?x=1&amp;y=2"/);
 });

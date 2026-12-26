@@ -27,8 +27,9 @@ const HEADING_CLASSES = {
   6: "mt-4 text-sm font-semibold uppercase tracking-wide text-slate-400",
 };
 
-function renderLink(url, labelHtml) {
-  return `<a href="${escapeHtml(url)}" class="${LINK_CLASS}" target="_blank" rel="noreferrer">${labelHtml}</a>`;
+function renderLink(url, labelHtml, title = "") {
+  const titleAttribute = title ? ` title="${escapeHtml(title)}"` : "";
+  return `<a href="${escapeHtml(url)}"${titleAttribute} class="${LINK_CLASS}" target="_blank" rel="noreferrer">${labelHtml}</a>`;
 }
 
 // Report text comes from a model and web pages, so raw HTML is shown as text,
@@ -92,9 +93,40 @@ function createRenderer(headings) {
   };
 }
 
-function renderMarkdownToHtml(markdown) {
+// Turns "[Source 3]", "[Source 3, 7]" and "[3]" into links to those sources.
+// Numbers that aren't in the source list stay as plain text.
+function createCitationExtension(sources) {
+  const byId = new Map(sources.map((source) => [source.sourceId, source]));
+
+  return {
+    name: "citation",
+    level: "inline",
+    start: (src) => src.match(/\[(?:Sources?\s*)?\d/i)?.index,
+    tokenizer(src) {
+      const match = /^\[(Sources?\s*)?(\d+(?:\s*,\s*\d+)*)\](?!\()/i.exec(src);
+      if (!match) return undefined;
+      const ids = match[2].split(",").map(Number);
+      if (!ids.some((id) => byId.has(id))) return undefined;
+      return { type: "citation", raw: match[0], prefix: match[1] ?? "", ids };
+    },
+    renderer({ prefix, ids }) {
+      const links = ids.map((id, i) => {
+        const label = i === 0 ? `${prefix}${id}` : String(id);
+        const source = byId.get(id);
+        return source ? renderLink(source.url, escapeHtml(label), source.title) : escapeHtml(label);
+      });
+      return `[${links.join(", ")}]`;
+    },
+  };
+}
+
+function renderMarkdownToHtml(markdown, sources) {
   const headings = [];
-  const html = new Marked({ renderer: createRenderer(headings) }).parse(markdown);
+  const marked = new Marked({
+    renderer: createRenderer(headings),
+    extensions: [createCitationExtension(sources)],
+  });
+  const html = marked.parse(markdown);
   return { html, headings };
 }
 
@@ -114,8 +146,8 @@ function buildTableOfContents(headings) {
     .join("\n");
 }
 
-export function buildHtmlReport({ topic, markdown, markdownFilename, generatedAt = new Date() }) {
-  const { html, headings } = renderMarkdownToHtml(markdown);
+export function buildHtmlReport({ topic, markdown, markdownFilename, sources = [], generatedAt = new Date() }) {
+  const { html, headings } = renderMarkdownToHtml(markdown, sources);
   const toc = buildTableOfContents(headings);
   const generatedLabel = generatedAt.toLocaleString();
 

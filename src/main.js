@@ -92,17 +92,19 @@ export async function main() {
 
   // Follow-ups save again to the same files.
   const paths = createReportPaths(topic, config.reportsDir);
-  const save = () => saveReport(topic, renderReport(session), paths);
+  const save = () => saveReport(session, paths);
   save();
 
   // ── Step 4: Follow-up (interactive) ────────────────────────────────────────
   await runFollowUpLoop({ openai, session, config, save });
 }
 
-function saveReport(topic, report, paths) {
+function saveReport(session, paths) {
+  const report = renderReport(session);
   const htmlReport = buildHtmlReport({
-    topic,
+    topic: session.topic,
     markdown: report,
+    sources: session.sources,
     markdownFilename: basename(paths.markdown),
   });
 
