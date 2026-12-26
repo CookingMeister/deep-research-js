@@ -1,3 +1,5 @@
+import { join, resolve } from "node:path";
+
 export const DEFAULT_TOPIC = "latest developments in local-first software";
 
 export function requireEnv(name) {
@@ -6,9 +8,17 @@ export function requireEnv(name) {
   return value;
 }
 
-export function createFilename(topic) {
+export function getReportsDir() {
+  return resolve(process.env.REPORTS_DIR ?? "reports");
+}
+
+export function createFilename(topic, reportsDir = getReportsDir(), extension = ".md") {
   const slug = topic.replaceAll(/[^a-z0-9]+/gi, "-").toLowerCase().slice(0, 50);
-  return `research-${slug || "brief"}.md`;
+  return join(reportsDir, `research-${slug || "brief"}${extension}`);
+}
+
+export function createHtmlFilename(topic, reportsDir = getReportsDir()) {
+  return createFilename(topic, reportsDir, ".html");
 }
 
 function envInt(name, fallback, bounds = {}) {
@@ -43,6 +53,7 @@ export function buildConfig() {
     maxSourcesForSummary:  envInt("MAX_SOURCES_FOR_SUMMARY", 18, { min: 3, max: 40 }),
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
     openaiModel:           process.env.OPENAI_MODEL ?? "gpt-4o",
+    reportsDir:            getReportsDir(),
     extraSearchQueries:    parseListEnv("EXTRA_SEARCH_QUERIES"),
   };
 }

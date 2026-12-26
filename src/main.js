@@ -1,10 +1,12 @@
 import OpenAI from "openai";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { mapWithConcurrency } from "./async.js";
-import { buildConfig, createFilename, DEFAULT_TOPIC, requireEnv } from "./config.js";
+import { buildConfig, createFilename, createHtmlFilename, DEFAULT_TOPIC, requireEnv } from "./config.js";
 import { buildRetrievalDiagnostics } from "./diagnostics.js";
 import { discoverCandidates } from "./discovery.js";
 import { fetchCandidateWithRetry, selectDiversePages } from "./fetch.js";
+import { buildHtmlReport } from "./report.js";
 import { synthesizeBrief } from "./synthesis.js";
 
 function collectSuccessfulPages(outcomes) {
@@ -84,8 +86,21 @@ export async function main() {
   const report = `${brief}\n\n---\n\n${diagnostics}\n`;
 
   console.log(report);
+  saveReport(topic, report, config);
+}
 
-  const filename = createFilename(topic);
-  writeFileSync(filename, report, "utf-8");
-  console.log(`\n📄 Saved to ${filename}`);
+function saveReport(topic, report, config) {
+  const markdownFilename = createFilename(topic, config.reportsDir);
+  const htmlFilename = createHtmlFilename(topic, config.reportsDir);
+  const htmlReport = buildHtmlReport({
+    topic,
+    markdown: report,
+    markdownFilename: markdownFilename.split(/[/\\]/).pop() ?? markdownFilename,
+  });
+
+  mkdirSync(dirname(markdownFilename), { recursive: true });
+  writeFileSync(markdownFilename, report, "utf-8");
+  writeFileSync(htmlFilename, htmlReport, "utf-8");
+  console.log(`\n📄 Saved markdown to ${markdownFilename}`);
+  console.log(`🌐 Saved HTML to ${htmlFilename}`);
 }

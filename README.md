@@ -36,6 +36,7 @@ MAX_CHARS_PER_PAGE=5000
 MAX_SOURCES_FOR_SUMMARY=18
 SUMMARY_CHUNK_SIZE=6
 EXTRA_SEARCH_QUERIES=my custom query|another query
+REPORTS_DIR=reports
 ```
 
 ## Usage
@@ -49,7 +50,9 @@ npm run research -- "state of WebAssembly in 2026"
 node index.js "rust vs go for backend services"
 ```
 
-Output is printed to the console and saved as a markdown file.
+Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./reports`) as both:
+- a `.md` report
+- a styled single-page `.html` report powered by Tailwind CSS
 
 ## Dependencies
 
@@ -71,3 +74,4 @@ Changes in this version:
 - Brave Search API replaces Browserbase Search
 - Node's built-in `fetch` replaces Browserbase Fetch
 - `node-html-parser` replaces `cheerio` for HTML text extraction
+- Styled HTML report alongside the markdown report, saved to a reports folder
