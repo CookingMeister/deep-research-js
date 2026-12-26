@@ -34,7 +34,7 @@ function templatedQueries(topic) {
 
 export async function suggestQueries(openai, topic, count, config) {
   const text = await runResponse(openai, {
-    model: config.openaiModel,
+    model: config.scoutModel,
     reasoningEffort: config.reasoningEffort,
     system: `You write web search queries for a research assistant.
 
@@ -59,7 +59,7 @@ async function buildSearchQueries(topic, config, openai) {
 
   if (config.llmSearchQueries && slots > 0) {
     // Cache the suggestions so a re-run reuses the same queries and hits the search cache.
-    const cacheKey = JSON.stringify([topic, slots, config.openaiModel]);
+    const cacheKey = JSON.stringify([topic, slots, config.scoutModel]);
     generated = readCache(config, "queries", cacheKey, config.searchCacheTtlHours) ?? [];
     try {
       if (generated.length === 0) {

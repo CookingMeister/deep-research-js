@@ -48,7 +48,7 @@ async function summarizeChunk(openai, topic, chunk, config) {
   const chunkContent = chunk.map(formatSourceBlock).join("\n\n---\n\n");
 
   return runResponse(openai, {
-    model: config.openaiModel,
+    model: config.scoutModel,
     reasoningEffort: config.reasoningEffort,
     system: `You are preparing evidence notes from a subset of research sources.
 

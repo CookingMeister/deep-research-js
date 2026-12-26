@@ -22,7 +22,8 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 
 Optional tuning (defaults shown):
 ```
-OPENAI_MODEL=gpt-6.2-sol
+OPENAI_SCOUT_MODEL=gpt-6.1-terra # writes search queries and summarizes sources
+OPENAI_MODEL=gpt-6.2-sol         # writes the final brief
 OPENAI_REASONING_EFFORT=medium   # low | medium | high
 OPENAI_DEEP_MODEL=gpt-6.2-sol    # used for follow-up questions and deep dives
 OPENAI_DEEP_REASONING_EFFORT=high
@@ -106,6 +107,7 @@ Changes in this version:
 - Node's built-in `fetch` replaces Browserbase Fetch
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Model-suggested search queries instead of fixed templates
+- Separate scout model for search queries and source summaries
 - Chunk summaries run in parallel; configurable reasoning effort
 - Interactive follow-up questions and deep dives, with their own model and reasoning effort settings
 - Local cache for page text, search results, and suggested queries

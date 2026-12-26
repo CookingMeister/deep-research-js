@@ -61,6 +61,7 @@ export function buildConfig() {
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
     summaryConcurrency:    envInt("SUMMARY_CONCURRENCY", 4, { min: 1, max: 10 }),
     llmSearchQueries:      envBoolean("LLM_SEARCH_QUERIES", true),
+    scoutModel:            process.env.OPENAI_SCOUT_MODEL ?? "gpt-6.1-terra",
     openaiModel:           process.env.OPENAI_MODEL ?? "gpt-6.2-sol",
     reasoningEffort:       process.env.OPENAI_REASONING_EFFORT ?? "medium",
     deepModel:             process.env.OPENAI_DEEP_MODEL ?? "gpt-6.2-sol",
