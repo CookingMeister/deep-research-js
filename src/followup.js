@@ -100,7 +100,7 @@ export async function runDeepDive(openai, session, thread, config) {
     discovery.selectedCandidates,
     config.fetchConcurrency,
     async (candidate, index) => {
-      const outcome = await fetchCandidateWithRetry(candidate, config);
+      const outcome = await fetchCandidateWithRetry(candidate, config, [focus, ...discovery.queries]);
       logFetchOutcome(outcome, index, discovery.selectedCandidates.length);
       return outcome;
     }

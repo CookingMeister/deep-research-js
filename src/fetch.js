@@ -4,6 +4,7 @@ import { parseHTML } from "linkedom";
 import { backoffDelayMs, sleep } from "./async.js";
 import { readCache, writeCache } from "./cache.js";
 import { formatError, getErrorStatus, isRetriableError, shouldRetryStatus } from "./http.js";
+import { selectPassages } from "./passages.js";
 
 // ── Text extraction ──────────────────────────────────────────────────────────
 
@@ -75,20 +76,6 @@ function extractText(content, contentType) {
   return { text: normalizeWhitespace(content), extractor: "plain" };
 }
 
-function truncateText(text, maxChars) {
-  if (text.length <= maxChars) return text;
-  const sliced = text.slice(0, maxChars);
-  const breakpoints = [
-    sliced.lastIndexOf(". "),
-    sliced.lastIndexOf("! "),
-    sliced.lastIndexOf("? "),
-    sliced.lastIndexOf("\n"),
-  ];
-  const last = Math.max(...breakpoints);
-  if (last > maxChars * 0.65) return sliced.slice(0, last + 1).trim();
-  return sliced.trim();
-}
-
 // ── Page diversity selection ─────────────────────────────────────────────────
 
 export function selectDiversePages(pages, maxSources, maxPerDomain) {
@@ -134,7 +121,7 @@ async function fetchUrl(url) {
   return { statusCode: res.status, contentType, content };
 }
 
-function buildPage(candidate, extractedText, extractor, config) {
+function buildPage(candidate, extractedText, extractor, config, queries) {
   return {
     title: candidate.title,
     url: candidate.url,
@@ -143,21 +130,22 @@ function buildPage(candidate, extractedText, extractor, config) {
     query: candidate.query,
     extractedCharCount: extractedText.length,
     extractor,
-    content: truncateText(extractedText, config.maxCharsPerPage),
+    content: selectPassages(extractedText, queries, config.maxCharsPerPage),
   };
 }
 
-// Only successful extractions are cached; failures are retried on the next run.
-export async function fetchCandidateWithRetry(candidate, config) {
+// Only successful extractions are cached, in full; failures are retried on the next run.
+// `queries` decide which parts of a long page are kept.
+export async function fetchCandidateWithRetry(candidate, config, queries) {
   const cached = readCache(config, "pages", candidate.canonicalUrl, config.pageCacheTtlHours);
   if (cached && cached.text.length >= config.minContentChars) {
     return {
       ok: true, candidate, attempts: 0, fromCache: true,
-      page: buildPage(candidate, cached.text, cached.extractor, config),
+      page: buildPage(candidate, cached.text, cached.extractor, config, queries),
     };
   }
 
-  const outcome = await fetchAndExtract(candidate, config);
+  const outcome = await fetchAndExtract(candidate, config, queries);
   if (outcome.ok) {
     writeCache(config, "pages", candidate.canonicalUrl, { text: outcome.extractedText, extractor: outcome.page.extractor });
     delete outcome.extractedText;
@@ -165,7 +153,7 @@ export async function fetchCandidateWithRetry(candidate, config) {
   return outcome;
 }
 
-async function fetchAndExtract(candidate, config) {
+async function fetchAndExtract(candidate, config, queries) {
   for (let attempt = 1; attempt <= config.maxFetchAttempts; attempt++) {
     try {
       const response = await fetchUrl(candidate.url);
@@ -210,7 +198,7 @@ async function fetchAndExtract(candidate, config) {
         statusCode: response.statusCode,
         contentType: response.contentType,
         extractedText,
-        page: buildPage(candidate, extractedText, extractor, config),
+        page: buildPage(candidate, extractedText, extractor, config, queries),
       };
     } catch (error) {
       const message = formatError(error);

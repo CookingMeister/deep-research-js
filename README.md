@@ -55,7 +55,7 @@ MAX_FETCH_ATTEMPTS=3
 SEARCH_RETRY_ATTEMPTS=3
 RETRY_BASE_DELAY_MS=500
 MIN_CONTENT_CHARS=200
-MAX_CHARS_PER_PAGE=5000
+MAX_CHARS_PER_PAGE=5000          # longer pages keep the passages that best match the search queries
 MAX_SOURCES_FOR_SUMMARY=18
 SUMMARY_CHUNK_SIZE=6
 SUMMARY_CONCURRENCY=4            # chunk summaries run in parallel
@@ -131,6 +131,7 @@ Changes in this version:
 - Exa or the Brave Search API replaces Browserbase Search, with a configurable freshness window
 - Node's built-in `fetch` replaces Browserbase Fetch
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
+- Long pages are cut to their most relevant passages instead of their first part
 - Model-suggested search queries instead of fixed templates
 - Separate scout model for search queries and source summaries
 - Chunk summaries run in parallel; configurable reasoning effort

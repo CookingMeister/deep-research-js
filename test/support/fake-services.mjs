@@ -72,7 +72,7 @@ function modelText(instructions, input) {
 }
 
 function openai(body) {
-  log({ service: "openai", model: body.model, effort: body.reasoning.effort });
+  log({ service: "openai", model: body.model, effort: body.reasoning.effort, input: body.input });
   const text = modelText(body.instructions, body.input);
   return json({
     id: "resp_fake",
@@ -89,6 +89,12 @@ function webPage(url) {
   if (url.hostname === "gone.example") return new Response("gone", { status: 404 });
   if (url.hostname === "flaky.example" && hits === 1) return new Response("busy", { status: 503 });
   const paragraphs = "<p>This paragraph has enough ordinary words to be treated as the text of a real article.</p>".repeat(12);
+  if (url.hostname === "site5.example") {
+    // Too long to use whole, with the useful part at the end.
+    const filler = Array.from({ length: 150 }, (_, i) => `<p>Filler paragraph number ${i} talks about gardening and other unrelated things at some length.</p>`).join("");
+    const answers = "<p>The alpha finding is 42 units.</p><p>The own thread finding is 43 units.</p>";
+    return new Response(`<!DOCTYPE html><html><body><article>${filler}${answers}</article></body></html>`, { headers: { "content-type": "text/html" } });
+  }
   return new Response(`<!DOCTYPE html><html><body><nav>Menu</nav><article><h1>Article</h1>${paragraphs}</article></body></html>`, {
     headers: { "content-type": "text/html" },
   });

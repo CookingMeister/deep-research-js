@@ -52,6 +52,16 @@ describe("research run", { concurrency: 4 }, () => {
     assert.match(unknown.output, /Unknown SEARCH_PROVIDER "bing"/);
   });
 
+  test("gives the model the relevant part of a long page, fetched or cached", async (t) => {
+    const dir = makeWorkspace(t);
+    for (const attempt of ["fetched", "cached"]) {
+      const run = await runApp(dir, { env: { MAX_CHARS_PER_PAGE: "1500" } });
+      const read = run.to("openai").map((r) => r.input).join("\n");
+      assert.match(read, /The alpha finding is 42 units/, attempt);
+      assert.doesNotMatch(read, /Filler paragraph number 100 /, attempt);
+    }
+  });
+
   test("reuses cached searches, queries and pages on a second run", async (t) => {
     const dir = makeWorkspace(t);
     await runApp(dir);
@@ -121,5 +131,6 @@ test("follow-ups are added to the same report", async (t) => {
   assert.equal(run.markdown[0].match(/^## Deep Dive: /gm)?.length, 2);
   assert.match(run.markdown[0], /^## Follow-up: what about cost\?$/m);
   assert.equal(run.to("openai").filter((r) => r.model === "deep").length, 3);
+  assert.match(run.to("openai").filter((r) => r.model === "deep").at(-1).input, /own thread finding is 43 units/);
   assert.match(run.html[0], /href="https:\/\/site0\.example\/[^"]+" title="[^"]+"[^>]*>Source 1<\/a>/);
 });

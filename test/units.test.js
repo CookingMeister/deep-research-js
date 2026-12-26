@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { basename } from "node:path";
 import { test } from "node:test";
 import { createReportPaths } from "../src/config.js";
+import { selectPassages } from "../src/passages.js";
 import { buildHtmlReport } from "../src/report.js";
 import { parseSuggestedDeepDives } from "../src/synthesis.js";
 
@@ -11,6 +12,32 @@ test("report names combine the topic, date and time", () => {
   assert.equal(name("Rust vs. Go?"), "research-rust-vs-go-2026-01-02-030405.md");
   assert.equal(name("???"), "research-brief-2026-01-02-030405.md");
   assert.equal(name("a".repeat(80)), `research-${"a".repeat(50)}-2026-01-02-030405.md`);
+});
+
+test("long pages keep their opening and the passages that match the queries", () => {
+  const filler = (from) => Array.from({ length: 40 }, (_, i) => `Paragraph ${from + i} covers general background that nobody asked about in this case.`);
+  const text = ["Intro line.", ...filler(0), "WAL mode allows one writer and many readers.", ...filler(100), "x".repeat(5) + "A1b2".repeat(40)].join("\n");
+  const picked = selectPassages(text, ["sqlite wal writer limits", "sqlite concurrent readers"], 2000);
+
+  assert.ok(picked.length <= 2000, `${picked.length} characters`);
+  assert.ok(picked.startsWith("Intro line."));
+  assert.match(picked, /\n\[…\]\n(.*\n)*WAL mode allows one writer/);
+  assert.doesNotMatch(picked, /A1b2A1b2/);
+});
+
+test("page text stays within the limit whatever its shape", () => {
+  assert.equal(selectPassages("Short page.", ["anything"], 500), "Short page.");
+  for (const text of ["word ".repeat(2000), "a".repeat(9000), "Sentence one. ".repeat(900), "é".repeat(80) + "\n".repeat(9000)]) {
+    const picked = selectPassages(text, ["word", "nothing here"], 1000);
+    assert.ok(picked.length > 0 && picked.length <= 1000, `${picked.length} characters`);
+  }
+  assert.ok(selectPassages("Nothing matches here at all. ".repeat(200), [], 700).startsWith("Nothing matches"));
+});
+
+test("text extracted twice is only kept once", () => {
+  const line = "This sentence was extracted from a list item and from its paragraph.";
+  const text = [line, line, ...Array.from({ length: 80 }, (_, i) => `Other text number ${i} fills the page with words.`)].join("\n");
+  assert.equal(selectPassages(text, ["sentence list item"], 1500).split(line).length, 2);
 });
 
 test("suggested deep dives are read from their section only", () => {

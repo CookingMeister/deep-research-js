@@ -57,7 +57,7 @@ export async function main() {
     discovery.selectedCandidates,
     config.fetchConcurrency,
     async (candidate, index) => {
-      const outcome = await fetchCandidateWithRetry(candidate, config);
+      const outcome = await fetchCandidateWithRetry(candidate, config, discovery.queries);
       logFetchOutcome(outcome, index, discovery.selectedCandidates.length);
       return outcome;
     }
