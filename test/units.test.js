@@ -5,6 +5,13 @@ import { createReportPaths } from "../src/config.js";
 import { selectPassages } from "../src/passages.js";
 import { buildHtmlReport } from "../src/report.js";
 import { parseSuggestedDeepDives } from "../src/synthesis.js";
+import { estimateCost } from "../src/usage.js";
+
+test("costs count cached and cache-write tokens at their own prices", () => {
+  const cost = estimateCost({ model: "gpt-6.2-sol", input: 1_000_000, cached: 200_000, cacheWrite: 300_000, output: 100_000 });
+  assert.equal(cost.toFixed(4), (0.5 * 2 + 0.2 * 0.1 + 0.3 * 2.5 + 0.1 * 10).toFixed(4));
+  assert.equal(estimateCost({ model: "unknown", input: 1, cached: 0, cacheWrite: 0, output: 1 }), null);
+});
 
 test("report names combine the topic, date and time", () => {
   const name = (topic) => basename(createReportPaths(topic, "reports", new Date(2026, 0, 2, 3, 4, 5)).markdown);

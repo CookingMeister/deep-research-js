@@ -10,6 +10,7 @@ import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./
 import { createSession, renderReport, runFollowUpLoop } from "./followup.js";
 import { buildHtmlReport } from "./report.js";
 import { synthesizeBrief } from "./synthesis.js";
+import { usageSummary } from "./usage.js";
 
 function collectSuccessfulPages(outcomes) {
   return outcomes.filter((o) => o.ok).map((o) => o.page);
@@ -113,4 +114,5 @@ function saveReport(session, paths) {
   writeFileSync(paths.html, htmlReport, "utf-8");
   console.log(`\n📄 Saved markdown to ${paths.markdown}`);
   console.log(`🌐 Saved HTML to ${paths.html}`);
+  console.log(`💰 So far: ${usageSummary()}`);
 }

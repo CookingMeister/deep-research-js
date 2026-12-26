@@ -86,6 +86,8 @@ Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./repo
 - a `.md` report
 - a styled single-page `.html` report powered by Tailwind CSS, with citations linked to their sources
 
+The report ends with the tokens used by each OpenAI model and their estimated cost, updated after every follow-up. Prices are listed in `src/usage.js`; a model that isn't there shows as "unknown price". Search costs aren't included.
+
 File names include the topic, date and time, so running a topic again keeps the earlier report.
 
 ## Follow-up Research
@@ -141,4 +143,5 @@ Changes in this version:
 - Chunk summaries run in parallel; configurable reasoning effort
 - Interactive follow-up questions and deep dives, with their own model and reasoning effort settings
 - Local cache for page text, search results, and suggested queries
+- Token use and estimated cost in each report
 - Styled HTML report alongside the markdown report, saved to a reports folder

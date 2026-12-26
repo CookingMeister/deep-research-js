@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { chunkArray, mapWithConcurrency } from "./async.js";
+import { recordUsage } from "./usage.js";
 
 export function formatSourceBlock(source) {
   return `[Source ${source.sourceId}] ${source.title}
@@ -41,6 +42,7 @@ export async function runResponse(openai, { system, user, model, reasoningEffort
     store: false,
   });
 
+  recordUsage(model, response.usage);
   return extractResponseText(response);
 }
 

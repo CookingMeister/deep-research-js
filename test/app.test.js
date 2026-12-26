@@ -16,6 +16,18 @@ describe("research run", { concurrency: 4 }, () => {
     assert.doesNotMatch(run.markdown[0], /Search queries failed/);
   });
 
+  test("reports token use and cost for each model", async (t) => {
+    const run = await runApp(makeWorkspace(t));
+
+    assert.match(run.markdown[0], /\| gpt-6\.1-terra \| 4 \| 40,000 \| 4,000 \| about \$0\.060 \|/);
+    assert.match(run.markdown[0], /\| gpt-6\.2-sol \| 1 \| 10,000 \| 1,000 \| about \$0\.030 \|/);
+    assert.match(run.markdown[0], /\| \*\*Total\*\* \| 5 \| 50,000 \| 5,000 \| about \$0\.090 \|/);
+    assert.match(run.output, /So far: 5 OpenAI calls, 50,000 input and 5,000 output tokens, about \$0\.090/);
+
+    const unknown = await runApp(makeWorkspace(t), { env: { OPENAI_MODEL: "new-model" } });
+    assert.match(unknown.markdown[0], /\| new-model \| 1 \| 10,000 \| 1,000 \| unknown price \|/);
+  });
+
   test("uses the scout model for queries and summaries, the main model for the brief", async (t) => {
     const run = await runApp(makeWorkspace(t), { env: { OPENAI_SCOUT_MODEL: "scout", OPENAI_MODEL: "writer" } });
 
@@ -83,9 +95,9 @@ describe("research run", { concurrency: 4 }, () => {
   });
 });
 
-test("follow-ups are added to the same report", async (t) => {
+test("follow-ups and their costs are added to the same report", async (t) => {
   const run = await runApp(makeWorkspace(t), {
-    env: { OPENAI_DEEP_MODEL: "deep" },
+    env: { OPENAI_DEEP_MODEL: "gpt-6.3-astra" },
     answers: ["1", "what about cost?", '"d my own thread"', ""],
   });
 
@@ -93,7 +105,11 @@ test("follow-ups are added to the same report", async (t) => {
   assert.equal(run.markdown.length, 1);
   assert.equal(run.markdown[0].match(/^## Deep Dive: /gm)?.length, 2);
   assert.match(run.markdown[0], /^## Follow-up: what about cost\?$/m);
-  assert.equal(run.to("openai").filter((r) => r.model === "deep").length, 3);
-  assert.match(run.to("openai").filter((r) => r.model === "deep").at(-1).input, /own thread finding is 43 units/);
+  assert.equal(run.to("openai").filter((r) => r.model === "gpt-6.3-astra").length, 3);
+  assert.match(run.to("openai").filter((r) => r.model === "gpt-6.3-astra").at(-1).input, /own thread finding is 43 units/);
   assert.match(run.html[0], /href="https:\/\/site0\.example\/[^"]+" title="[^"]+"[^>]*>Source 1<\/a>/);
+  assert.match(run.markdown[0], /Answered from existing sources with gpt-6\.3-astra \(high\); about \$0\.120\._/);
+  assert.match(run.markdown[0], /Deep dive retrieval: .*; about \$0\.135\._/); // one query call and one deep call
+  assert.match(run.markdown[0], /\| gpt-6\.3-astra \| 3 \| 30,000 \| 3,000 \| about \$0\.360 \|/);
+  assert.equal(run.markdown[0].match(/### OpenAI Usage/g).length, 1);
 });

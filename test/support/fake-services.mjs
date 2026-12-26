@@ -107,6 +107,7 @@ function openai(body) {
     id: "resp_fake",
     object: "response",
     status: "completed",
+    usage: { input_tokens: 10_000, output_tokens: 1_000, input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 } },
     output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text, annotations: [] }] }],
   });
 }

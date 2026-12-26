@@ -5,6 +5,7 @@ import { discoverFromQueries, suggestQueries } from "./discovery.js";
 import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
 import { formatError } from "./http.js";
 import { formatSourceBlock, parseSuggestedDeepDives, runResponse } from "./synthesis.js";
+import { callCount, costSince, renderUsage } from "./usage.js";
 
 // ── Session state ────────────────────────────────────────────────────────────
 
@@ -21,7 +22,7 @@ export function createSession({ topic, sources, brief, diagnostics }) {
 }
 
 export function renderReport(session) {
-  return `${session.sections.join("\n\n---\n\n")}\n\n---\n\n${session.diagnostics}\n`;
+  return `${session.sections.join("\n\n---\n\n")}\n\n---\n\n${session.diagnostics}\n\n${renderUsage()}\n`;
 }
 
 function addThreads(session, threads) {
@@ -53,6 +54,7 @@ function modelLabel(config) {
 // ── Ask: answer from sources already collected ──────────────────────────────
 
 export async function answerQuestion(openai, session, question, config) {
+  const callsBefore = callCount();
   console.log(`\n  • Answering from ${session.sources.length} collected sources with ${modelLabel(config)}…`);
 
   const answer = await runResponse(openai, {
@@ -73,12 +75,13 @@ Sources:
 ${session.sources.map(formatSourceBlock).join("\n\n---\n\n")}`,
   });
 
-  return `## Follow-up: ${question}\n\n${answer}\n\n_Answered from existing sources with ${modelLabel(config)}._`;
+  return `## Follow-up: ${question}\n\n${answer}\n\n_Answered from existing sources with ${modelLabel(config)}; ${costSince(callsBefore)}._`;
 }
 
 // ── Deep dive: new focused search, fetch, and synthesis ─────────────────────
 
 export async function runDeepDive(openai, session, thread, config) {
+  const callsBefore = callCount();
   const focus = stripCitations(thread);
   console.log(`\n── Deep dive: ${focus}`);
 
@@ -158,7 +161,7 @@ ${newSources.length ? newSources.map(formatSourceBlock).join("\n\n---\n\n") : "(
   addThreads(session, parseSuggestedDeepDives(section));
 
   const fetched = outcomes.filter((o) => o.ok).length;
-  const stats = `_Deep dive retrieval: ${discovery.queries.length} searches (${discovery.cachedQueries} cached), ${fetched}/${outcomes.length} pages fetched, ${newSources.length} new sources; synthesized with ${modelLabel(config)}._`;
+  const stats = `_Deep dive retrieval: ${discovery.queries.length} searches (${discovery.cachedQueries} cached), ${fetched}/${outcomes.length} pages fetched, ${newSources.length} new sources; synthesized with ${modelLabel(config)}; ${costSince(callsBefore)}._`;
   return `${section}\n\n${stats}`;
 }
 
