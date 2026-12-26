@@ -2,6 +2,10 @@
 
 Web research brief generator. Searches with Exa (no API key needed) or the Brave Search API, fetches pages with native `fetch`, synthesizes a structured markdown report with OpenAI.
 
+![HTML report on the official TrueNAS plugin for Proxmox VE 9: a table of contents on the left, and an executive summary and key findings with linked sources on the right](docs/report.png)
+
+_From a real run in December 2026 with [a goal](#stating-a-goal) and two [automatic deep dives](#automatic-deep-dives): 1 minute 51 seconds, and about $0.23 of OpenAI usage._
+
 ## Setup
 
 Requires Node 22+.
