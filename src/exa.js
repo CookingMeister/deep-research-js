@@ -1,7 +1,10 @@
-// Exa's hosted MCP server allows search without an API key, at a free rate limit.
-// Docs: https://docs.exa.ai/reference/exa-mcp
+// With EXA_API_KEY, searches use Exa's API and that account's credits and limits.
+// Without it, they use Exa's hosted MCP server, which allows keyless search at a
+// free rate limit.
+// Docs: https://exa.ai/docs/reference/search and https://docs.exa.ai/reference/exa-mcp
+const API_ENDPOINT = "https://api.exa.ai/search";
 const TOOL = "web_search_advanced_exa"; // unlike the basic tool, supports a start date
-const ENDPOINT = `https://mcp.exa.ai/mcp?tools=${TOOL}`;
+const MCP_ENDPOINT = `https://mcp.exa.ai/mcp?tools=${TOOL}`;
 
 function exaError(message, status) {
   const err = new Error(`Exa Search ${message}`);
@@ -19,11 +22,46 @@ function parseReply(text) {
   return JSON.parse(data || text);
 }
 
-export async function exaSearch(query, numResults, startPublishedDate) {
+function toResults(data) {
+  return {
+    results: (data.results ?? []).map((r) => ({
+      title: r.title || r.url,
+      url: r.url,
+    })),
+  };
+}
+
+export async function exaSearch(query, numResults, startPublishedDate, apiKey) {
+  return apiKey
+    ? searchWithKey(query, numResults, startPublishedDate, apiKey)
+    : searchKeyless(query, numResults, startPublishedDate);
+}
+
+async function searchWithKey(query, numResults, startPublishedDate, apiKey) {
+  // No page contents requested: they cost extra and pages are fetched separately.
+  const body = { query, numResults, type: "auto" };
+  if (startPublishedDate) body.startPublishedDate = startPublishedDate;
+
+  const res = await fetch(API_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  if (!res.ok) {
+    const detail = await res.json().then((data) => data.error, () => null);
+    throw exaError(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ""}`, res.status);
+  }
+
+  return toResults(await res.json());
+}
+
+async function searchKeyless(query, numResults, startPublishedDate) {
   const args = { query, numResults, textMaxCharacters: 1 }; // pages are fetched separately
   if (startPublishedDate) args.startPublishedDate = startPublishedDate;
 
-  const res = await fetch(ENDPOINT, {
+  const res = await fetch(MCP_ENDPOINT, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -51,10 +89,5 @@ export async function exaSearch(query, numResults, startPublishedDate) {
     throw exaError(`failed: ${message.slice(0, 200)}`, 400);
   }
 
-  return {
-    results: (JSON.parse(text).results ?? []).map((r) => ({
-      title: r.title || r.url,
-      url: r.url,
-    })),
-  };
+  return toResults(JSON.parse(text));
 }

@@ -17,7 +17,7 @@ function collectSuccessfulPages(outcomes) {
 
 export async function main() {
   const config = buildConfig();
-  const braveApiKey = config.searchProvider === "brave" ? requireEnv("BRAVE_API_KEY") : null;
+  const searchApiKey = config.searchProvider === "brave" ? requireEnv("BRAVE_API_KEY") : config.exaApiKey;
   const openaiApiKey = requireEnv("OPENAI_API_KEY");
 
   const openai = new OpenAI({
@@ -40,7 +40,7 @@ export async function main() {
   // ── Step 1: Search + Discover ──────────────────────────────────────────────
   console.log("── Step 1: Search + Discover ───────────────");
 
-  const discovery = await discoverCandidates(topic, config, braveApiKey, openai);
+  const discovery = await discoverCandidates(topic, config, searchApiKey, openai);
 
   console.log(
     `\nDiscovery summary: ${discovery.cachedQueries}/${discovery.queries.length} searches from cache, ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`
@@ -94,7 +94,7 @@ export async function main() {
   save();
 
   // ── Step 4: Follow-up (interactive) ────────────────────────────────────────
-  await runFollowUpLoop({ openai, braveApiKey, session, config, save });
+  await runFollowUpLoop({ openai, searchApiKey, session, config, save });
 }
 
 function saveReport(topic, report, config) {

@@ -1,6 +1,6 @@
 # Research App
 
-Web research brief generator. Searches via Brave Search API (or Exa, with no API key), fetches pages with native `fetch`, synthesizes a structured markdown report with OpenAI.
+Web research brief generator. Searches via Brave Search API or Exa (which works without an API key), fetches pages with native `fetch`, synthesizes a structured markdown report with OpenAI.
 
 ## Setup
 
@@ -21,6 +21,8 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 > **Brave pricing:** Brave no longer has a free query tier. It's $5 per 1,000 requests, with $5 of free credit each month (~1,000 searches), and a credit card is required. Each run uses `MAX_SEARCH_QUERIES` requests (5 by default), so the monthly credit covers roughly 200 runs.
 
 > **Free search with Exa:** set `SEARCH_PROVIDER=exa` to search through [Exa's hosted MCP server](https://docs.exa.ai/reference/exa-mcp) without an account or key. The free rate limit isn't published and is easy to hit briefly; the app retries, but heavy use may still fail with a rate limit error. Keyless access needs a direct IPv4 connection and isn't available through Exa's EU endpoint.
+>
+> For higher limits, also set `EXA_API_KEY` ([create one](https://dashboard.exa.ai/api-keys)). Searches then use that account's credits. As of December 2026, Exa charges $7 per 1,000 searches plus $1 per 1,000 results beyond the first 10 of each search, so the default 5 searches of 15 results cost about 6 cents per run. Free accounts include $10 of credit a month. See [Exa pricing](https://exa.ai/pricing).
 
 Optional tuning (defaults shown):
 ```
@@ -33,7 +35,8 @@ FOLLOW_UPS=true                  # show the follow-up prompt after a run
 DEEP_DIVE_QUERIES=4
 DEEP_DIVE_FETCH_CANDIDATES=15
 DEEP_DIVE_MAX_SOURCES=10
-SEARCH_PROVIDER=brave            # brave | exa (no API key)
+SEARCH_PROVIDER=brave            # brave | exa (works without an API key)
+EXA_API_KEY=                     # optional, for higher Exa limits (paid by usage)
 SEARCH_RESULTS_PER_QUERY=15
 MAX_SEARCH_QUERIES=5
 SEARCH_FRESHNESS_DAYS=730        # only results from the last N days; 0 = no filter
@@ -97,7 +100,7 @@ Extracted page text, Brave search results, and model-suggested queries are cache
 | `node-html-parser` | HTML → plain text extraction, and fallback when Readability finds no article |
 | `dotenv` | Loads `.env` |
 
-Search calls the Brave Search API or Exa's MCP server, and pages are fetched with Node's built-in `fetch`.
+Search calls the Brave Search API or Exa (its API with a key, its MCP server without), and pages are fetched with Node's built-in `fetch`.
 
 ## Acknowledgements
 
@@ -107,7 +110,7 @@ Changes in this version:
 
 - Rewritten in plain JavaScript (ES modules, no build step)
 - Brave Search API replaces Browserbase Search, with a configurable freshness window
-- Optional keyless search through Exa
+- Optional search through Exa, with or without an API key
 - Node's built-in `fetch` replaces Browserbase Fetch
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Model-suggested search queries instead of fixed templates

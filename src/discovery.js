@@ -195,7 +195,7 @@ async function braveSearch(query, numResults, apiKey, freshness) {
 async function searchWithRetry(provider, query, numResults, apiKey, freshness, maxAttempts, baseDelayMs) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      if (provider === "exa") return await exaSearch(query, numResults, freshness?.slice(0, 10));
+      if (provider === "exa") return await exaSearch(query, numResults, freshness?.slice(0, 10), apiKey);
       return await braveSearch(query, numResults, apiKey, freshness);
     } catch (error) {
       if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
@@ -207,17 +207,18 @@ async function searchWithRetry(provider, query, numResults, apiKey, freshness, m
   throw new Error(`Search failed for query: ${query}`);
 }
 
-export async function discoverCandidates(topic, config, braveApiKey, openai) {
+export async function discoverCandidates(topic, config, searchApiKey, openai) {
   const queries = await buildSearchQueries(topic, config, openai);
-  return discoverFromQueries(queries, config, braveApiKey);
+  return discoverFromQueries(queries, config, searchApiKey);
 }
 
 // Runs the given queries through the search provider (with cache), then dedupes and picks a
 // domain-diverse fetch list. excludeUrls skips canonical URLs already in use.
-export async function discoverFromQueries(queries, config, braveApiKey, options = {}) {
+export async function discoverFromQueries(queries, config, searchApiKey, options = {}) {
   const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set() } = options;
   const freshness = buildFreshness(config.searchFreshnessDays);
-  console.log(`  • Search provider: ${config.searchProvider}`);
+  const keyless = config.searchProvider === "exa" && !searchApiKey;
+  console.log(`  • Search provider: ${config.searchProvider}${keyless ? " (no API key)" : ""}`);
   if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
   let rawResultCount = 0;
@@ -235,7 +236,7 @@ export async function discoverFromQueries(queries, config, braveApiKey, options 
         config.searchProvider,
         query,
         config.searchResultsPerQuery,
-        braveApiKey,
+        searchApiKey,
         freshness,
         config.searchRetryAttempts,
         config.retryBaseDelayMs
