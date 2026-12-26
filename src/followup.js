@@ -67,6 +67,7 @@ export async function runDeepDive(openai, session, thread, config) {
   const discovery = await discoverFromQueries(queries, config, {
     maxCandidates: config.deepDiveCandidates,
     excludeUrls: session.usedUrls,
+    objective: focus,
   });
 
   console.log(`\n  Fetching ${discovery.selectedCandidates.length} new candidates`);

@@ -99,7 +99,7 @@ The brief ends with a numbered **Suggested Deep Dives** list. After the report i
 - **Any other text**: a question answered only from the sources already collected (no new searches).
 - **Enter**: finish.
 
-Each follow-up is added to the same `.md` and `.html` report as it completes, with source numbers continuing from the original brief. A deep dive uses `DEEP_DIVE_QUERIES` search requests (4 by default); questions use none. The prompt only appears in an interactive terminal; set `FOLLOW_UPS=false` to skip it.
+Each follow-up is added to the same `.md` and `.html` report as it completes, with source numbers continuing from the original brief. With Exa, deep dive searches also state the question being researched, which finds more relevant pages. A deep dive uses `DEEP_DIVE_QUERIES` search requests (4 by default); questions use none. The prompt only appears in an interactive terminal; set `FOLLOW_UPS=false` to skip it.
 
 ### Reopening a report
 

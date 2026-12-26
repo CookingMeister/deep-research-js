@@ -6,6 +6,7 @@
 const API_URL = "https://api.exa.ai";
 const MCP_URL = "https://mcp.exa.ai/mcp";
 const MAX_PAGE_CHARS = 40_000; // the most the keyless tool returns in one call
+const MAX_OBJECTIVE_CHARS = 4_000;
 
 function exaError(message, status) {
   const err = new Error(`Exa Search ${message}`);
@@ -75,14 +76,19 @@ async function callMcpTool(name, args) {
   return text;
 }
 
-export async function exaSearch(query, numResults, startPublishedDate, apiKey) {
-  const dates = startPublishedDate ? { startPublishedDate } : {};
+// `objective` optionally says what the results are for, which helps Exa rank them.
+export async function exaSearch(query, { numResults, startPublishedDate, apiKey, objective }) {
+  const options = {
+    numResults,
+    ...(startPublishedDate ? { startPublishedDate } : {}),
+    ...(objective ? { objective: objective.slice(0, MAX_OBJECTIVE_CHARS) } : {}),
+  };
 
   // Page contents are left out: pages are fetched separately, and Exa charges for them.
-  if (apiKey) return toResults(await callApi("/search", { query, numResults, type: "auto", ...dates }, apiKey));
+  if (apiKey) return toResults(await callApi("/search", { query, type: "auto", ...options }, apiKey));
 
   // Unlike the basic search tool, this one supports a start date.
-  return toResults(JSON.parse(await callMcpTool("web_search_advanced_exa", { query, numResults, textMaxCharacters: 1, ...dates })));
+  return toResults(JSON.parse(await callMcpTool("web_search_advanced_exa", { query, textMaxCharacters: 1, ...options })));
 }
 
 // Returns the text of a web page or PDF, or throws if Exa can't read it.

@@ -192,17 +192,21 @@ async function braveSearch(query, numResults, apiKey, freshness) {
   };
 }
 
-function searchOnce(provider, query, freshness, config) {
-  return provider === "exa"
-    ? exaSearch(query, config.searchResultsPerQuery, freshness?.slice(0, 10), config.exaApiKey)
-    : braveSearch(query, config.searchResultsPerQuery, config.braveApiKey, freshness);
+function searchOnce(provider, query, freshness, config, objective) {
+  if (provider !== "exa") return braveSearch(query, config.searchResultsPerQuery, config.braveApiKey, freshness);
+  return exaSearch(query, {
+    numResults: config.searchResultsPerQuery,
+    startPublishedDate: freshness?.slice(0, 10),
+    apiKey: config.exaApiKey,
+    objective,
+  });
 }
 
-async function searchWithRetry(provider, query, freshness, config) {
+async function searchWithRetry(provider, query, freshness, config, objective) {
   const maxAttempts = config.searchRetryAttempts;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await searchOnce(provider, query, freshness, config);
+      return await searchOnce(provider, query, freshness, config, objective);
     } catch (error) {
       if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
       const delay = backoffDelayMs(attempt, config.retryBaseDelayMs);
@@ -215,18 +219,21 @@ async function searchWithRetry(provider, query, freshness, config) {
 
 // Searches with the configured provider (with cache). If Exa keeps failing and a
 // Brave key is set, that query runs on Brave instead.
-async function searchWithFallback(query, freshness, config) {
+async function searchWithFallback(query, freshness, config, objective) {
   const providers = [config.searchProvider];
   if (config.searchProvider === "exa" && config.braveApiKey) providers.push("brave");
 
   let lastError;
   for (const [i, provider] of providers.entries()) {
-    const cacheKey = JSON.stringify([provider, query, config.searchResultsPerQuery, config.searchFreshnessDays]);
+    const cacheKey = JSON.stringify([
+      provider, query, config.searchResultsPerQuery, config.searchFreshnessDays,
+      ...(provider === "exa" && objective ? [objective] : []),
+    ]);
     const cached = readCache(config, "searches", cacheKey, config.searchCacheTtlHours);
     if (cached) return { results: cached.results, fromCache: true };
 
     try {
-      const response = await searchWithRetry(provider, query, freshness, config);
+      const response = await searchWithRetry(provider, query, freshness, config, objective);
       writeCache(config, "searches", cacheKey, response);
       return { results: response.results, fromCache: false };
     } catch (error) {
@@ -244,9 +251,10 @@ export async function discoverCandidates(topic, config, openai) {
 
 // Runs the given queries, then dedupes and picks a domain-diverse fetch list.
 // A query that fails is skipped; only all of them failing is an error.
-// excludeUrls skips canonical URLs already in use.
+// excludeUrls skips canonical URLs already in use. objective tells the search
+// provider what the results are for, if it supports that.
 export async function discoverFromQueries(queries, config, options = {}) {
-  const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set() } = options;
+  const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set(), objective } = options;
   const freshness = buildFreshness(config.searchFreshnessDays);
   const keyless = config.searchProvider === "exa" && !config.exaApiKey;
   console.log(`  • Search provider: ${config.searchProvider}${keyless ? " (no API key)" : ""}`);
@@ -260,7 +268,7 @@ export async function discoverFromQueries(queries, config, options = {}) {
     console.log(`  • Query ${queryIndex + 1}/${queries.length}: ${query}`);
     let response;
     try {
-      response = await searchWithFallback(query, freshness, config);
+      response = await searchWithFallback(query, freshness, config, objective);
     } catch (error) {
       failedQueries.push({ query, reason: formatError(error) });
       console.log(`    ⚠ Skipping this query: ${formatError(error)}`);

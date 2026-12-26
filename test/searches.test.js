@@ -11,6 +11,16 @@ describe("failed searches", { concurrency: 4 }, () => {
     assert.doesNotMatch(run.markdown[0], /Search queries failed/);
   });
 
+  test("tells Exa the goal of a deep dive, but not of the first searches", async (t) => {
+    const run = await runApp(makeWorkspace(t), { answers: ["1", ""] });
+    const goals = run.to("exa-keyless").map((r) => r.objective ?? null);
+
+    assert.deepEqual(goals, [...Array(5).fill(null), ...Array(4).fill("First thread")]);
+
+    const paid = await runApp(makeWorkspace(t), { env: { EXA_API_KEY: "fake-exa" }, answers: ["1", ""] });
+    assert.deepEqual(paid.to("exa-api").map((r) => r.body.objective ?? null), goals);
+  });
+
   test("skips a search that keeps failing and reports it", async (t) => {
     const run = await runApp(makeWorkspace(t), { env: { FAKE_EXA_FAIL: "query beta" } });
 

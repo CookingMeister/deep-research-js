@@ -64,8 +64,8 @@ function exaContents(body, headers) {
 
 function exaMcp(body) {
   if (body.params.name === "web_fetch_exa") return exaPage(body.params.arguments.urls[0]);
-  const { query, startPublishedDate } = body.params.arguments;
-  log({ service: "exa-keyless", query, startPublishedDate });
+  const { query, startPublishedDate, objective } = body.params.arguments;
+  log({ service: "exa-keyless", query, startPublishedDate, objective });
   const result = exaFails(query)
     ? { isError: true, content: [{ type: "text", text: "You've hit Exa's free MCP rate limit." }] }
     : { content: [{ type: "text", text: JSON.stringify({ results: searchResults(query) }) }] };
