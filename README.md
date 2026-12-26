@@ -1,6 +1,6 @@
 # Research App
 
-Web research brief generator. Searches and fetches pages with Browserbase, synthesizes a structured markdown report with OpenAI.
+Web research brief generator. Searches via Brave Search API, fetches pages with Browserbase Fetch, synthesizes a structured markdown report with OpenAI.
 
 ## Setup
 
@@ -14,9 +14,12 @@ npm install
 
 Required:
 ```
+BRAVE_API_KEY=      # https://brave.com/search/api
 BROWSERBASE_API_KEY=  # https://browserbase.com
 OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 ```
+
+> **Brave pricing:** Brave no longer has a free query tier. It's $5 per 1,000 requests, with $5 of free credit each month (~1,000 searches), and a credit card is required. Each run uses `MAX_SEARCH_QUERIES` requests (5 by default), so the monthly credit covers roughly 200 runs.
 
 Optional tuning (defaults shown):
 ```
@@ -56,9 +59,11 @@ Output is printed to the console and saved as a markdown file.
 | Package | Purpose |
 |---|---|
 | `openai` | OpenAI API client |
-| `@browserbasehq/sdk` | Browserbase Search and Fetch client |
+| `@browserbasehq/sdk` | Browserbase Fetch client |
 | `cheerio` | HTML → plain text extraction |
 | `dotenv` | Loads `.env` |
+
+Search calls the Brave Search API with Node's built-in `fetch`.
 
 ## Acknowledgements
 
@@ -67,3 +72,4 @@ This project is based on [aarondfrancis/deep-research](https://github.com/aarond
 Changes in this version:
 
 - Rewritten in plain JavaScript (ES modules, no build step)
+- Brave Search API replaces Browserbase Search

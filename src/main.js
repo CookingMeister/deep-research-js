@@ -14,6 +14,7 @@ function collectSuccessfulPages(outcomes) {
 
 export async function main() {
   const config = buildConfig();
+  const braveApiKey = requireEnv("BRAVE_API_KEY");
   const openaiApiKey = requireEnv("OPENAI_API_KEY");
 
   const bb = new Browserbase({ apiKey: requireEnv("BROWSERBASE_API_KEY") });
@@ -28,7 +29,7 @@ export async function main() {
   // ── Step 1: Search + Discover ──────────────────────────────────────────────
   console.log("── Step 1: Search + Discover ───────────────");
 
-  const discovery = await discoverCandidates(bb, topic, config);
+  const discovery = await discoverCandidates(topic, config, braveApiKey);
 
   console.log(
     `\nDiscovery summary: ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`

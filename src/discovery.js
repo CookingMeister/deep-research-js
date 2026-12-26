@@ -107,10 +107,40 @@ function selectDiverseCandidates(candidates, maxCandidates, maxPerDomain) {
   return selected;
 }
 
-async function searchWithRetry(bb, query, numResults, maxAttempts, baseDelayMs) {
+// Brave Search API: https://api.search.brave.com/res/v1/web/search
+async function braveSearch(query, numResults, apiKey) {
+  const url = new URL("https://api.search.brave.com/res/v1/web/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("count", String(Math.min(numResults, 20))); // Brave max is 20
+
+  const res = await fetch(url.toString(), {
+    headers: {
+      "Accept": "application/json",
+      "Accept-Encoding": "gzip",
+      "X-Subscription-Token": apiKey,
+    },
+  });
+
+  if (!res.ok) {
+    const err = new Error(`Brave Search HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+
+  const data = await res.json();
+
+  return {
+    results: (data.web?.results ?? []).map((r) => ({
+      title: r.title ?? r.url,
+      url: r.url,
+    })),
+  };
+}
+
+async function searchWithRetry(query, numResults, apiKey, maxAttempts, baseDelayMs) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await bb.search.web({ query, numResults });
+      return await braveSearch(query, numResults, apiKey);
     } catch (error) {
       if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
       const delay = backoffDelayMs(attempt, baseDelayMs);
@@ -121,7 +151,7 @@ async function searchWithRetry(bb, query, numResults, maxAttempts, baseDelayMs) 
   throw new Error(`Search failed for query: ${query}`);
 }
 
-export async function discoverCandidates(bb, topic, config) {
+export async function discoverCandidates(topic, config, braveApiKey) {
   const queries = buildSearchQueries(topic, config);
   const candidates = [];
   let rawResultCount = 0;
@@ -129,9 +159,9 @@ export async function discoverCandidates(bb, topic, config) {
   for (const [queryIndex, query] of queries.entries()) {
     console.log(`  • Query ${queryIndex + 1}/${queries.length}: ${query}`);
     const response = await searchWithRetry(
-      bb,
       query,
       config.searchResultsPerQuery,
+      braveApiKey,
       config.searchRetryAttempts,
       config.retryBaseDelayMs
     );

@@ -36,7 +36,7 @@ function parseListEnv(name) {
 
 export function buildConfig() {
   return {
-    searchResultsPerQuery: envInt("SEARCH_RESULTS_PER_QUERY", 15, { min: 1, max: 25 }),
+    searchResultsPerQuery: envInt("SEARCH_RESULTS_PER_QUERY", 15, { min: 1, max: 20 }),
     maxSearchQueries:      envInt("MAX_SEARCH_QUERIES", 5, { min: 1, max: 8 }),
     maxCandidatesForFetch: envInt("MAX_FETCH_CANDIDATES", 30, { min: 5, max: 100 }),
     maxPerDomain:          envInt("MAX_RESULTS_PER_DOMAIN", 2, { min: 1, max: 10 }),
