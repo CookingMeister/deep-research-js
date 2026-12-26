@@ -48,6 +48,7 @@ export function buildConfig() {
   return {
     searchResultsPerQuery: envInt("SEARCH_RESULTS_PER_QUERY", 15, { min: 1, max: 20 }),
     maxSearchQueries:      envInt("MAX_SEARCH_QUERIES", 5, { min: 1, max: 8 }),
+    searchFreshnessDays:   envInt("SEARCH_FRESHNESS_DAYS", 730, { min: 0, max: 3650 }),
     maxCandidatesForFetch: envInt("MAX_FETCH_CANDIDATES", 30, { min: 5, max: 100 }),
     maxPerDomain:          envInt("MAX_RESULTS_PER_DOMAIN", 2, { min: 1, max: 10 }),
     fetchConcurrency:      envInt("FETCH_CONCURRENCY", 5, { min: 1, max: 20 }),

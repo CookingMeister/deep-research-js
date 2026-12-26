@@ -146,10 +146,19 @@ function selectDiverseCandidates(candidates, maxCandidates, maxPerDomain) {
 }
 
 // Brave Search API: https://api.search.brave.com/res/v1/web/search
-async function braveSearch(query, numResults, apiKey) {
+// Brave accepts a date range for freshness: "YYYY-MM-DDtoYYYY-MM-DD".
+function buildFreshness(days) {
+  if (!days) return null;
+  const to = new Date();
+  const from = new Date(to.getTime() - days * 86_400_000);
+  return `${from.toISOString().slice(0, 10)}to${to.toISOString().slice(0, 10)}`;
+}
+
+async function braveSearch(query, numResults, apiKey, freshness) {
   const url = new URL("https://api.search.brave.com/res/v1/web/search");
   url.searchParams.set("q", query);
   url.searchParams.set("count", String(Math.min(numResults, 20))); // Brave max is 20
+  if (freshness) url.searchParams.set("freshness", freshness);
 
   const res = await fetch(url.toString(), {
     headers: {
@@ -175,10 +184,10 @@ async function braveSearch(query, numResults, apiKey) {
   };
 }
 
-async function searchWithRetry(query, numResults, apiKey, maxAttempts, baseDelayMs) {
+async function searchWithRetry(query, numResults, apiKey, freshness, maxAttempts, baseDelayMs) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await braveSearch(query, numResults, apiKey);
+      return await braveSearch(query, numResults, apiKey, freshness);
     } catch (error) {
       if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
       const delay = backoffDelayMs(attempt, baseDelayMs);
@@ -191,6 +200,8 @@ async function searchWithRetry(query, numResults, apiKey, maxAttempts, baseDelay
 
 export async function discoverCandidates(topic, config, braveApiKey, openai) {
   const queries = await buildSearchQueries(topic, config, openai);
+  const freshness = buildFreshness(config.searchFreshnessDays);
+  if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
   let rawResultCount = 0;
 
@@ -200,6 +211,7 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
       query,
       config.searchResultsPerQuery,
       braveApiKey,
+      freshness,
       config.searchRetryAttempts,
       config.retryBaseDelayMs
     );

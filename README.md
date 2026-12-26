@@ -26,6 +26,7 @@ OPENAI_MODEL=gpt-6-luna
 OPENAI_REASONING_EFFORT=medium   # low | medium | high
 SEARCH_RESULTS_PER_QUERY=15
 MAX_SEARCH_QUERIES=5
+SEARCH_FRESHNESS_DAYS=730        # only results from the last N days; 0 = no filter
 MAX_FETCH_CANDIDATES=30
 MAX_RESULTS_PER_DOMAIN=2
 FETCH_CONCURRENCY=5
@@ -75,7 +76,7 @@ This project is based on [aarondfrancis/deep-research](https://github.com/aarond
 Changes in this version:
 
 - Rewritten in plain JavaScript (ES modules, no build step)
-- Brave Search API replaces Browserbase Search
+- Brave Search API replaces Browserbase Search, with a configurable freshness window
 - Node's built-in `fetch` replaces Browserbase Fetch
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Model-suggested search queries instead of fixed templates
