@@ -44,8 +44,19 @@ function parseListEnv(name) {
   return raw.split("|").map((v) => v.trim()).filter(Boolean);
 }
 
+const SEARCH_PROVIDERS = ["brave", "exa"];
+
+function getSearchProvider() {
+  const provider = (process.env.SEARCH_PROVIDER || "brave").trim().toLowerCase();
+  if (!SEARCH_PROVIDERS.includes(provider)) {
+    throw new Error(`Unknown SEARCH_PROVIDER "${provider}". Use one of: ${SEARCH_PROVIDERS.join(", ")}`);
+  }
+  return provider;
+}
+
 export function buildConfig() {
   return {
+    searchProvider:        getSearchProvider(),
     searchResultsPerQuery: envInt("SEARCH_RESULTS_PER_QUERY", 15, { min: 1, max: 20 }),
     maxSearchQueries:      envInt("MAX_SEARCH_QUERIES", 5, { min: 1, max: 8 }),
     searchFreshnessDays:   envInt("SEARCH_FRESHNESS_DAYS", 730, { min: 0, max: 3650 }),

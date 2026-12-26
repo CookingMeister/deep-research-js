@@ -17,7 +17,7 @@ function collectSuccessfulPages(outcomes) {
 
 export async function main() {
   const config = buildConfig();
-  const braveApiKey = requireEnv("BRAVE_API_KEY");
+  const braveApiKey = config.searchProvider === "brave" ? requireEnv("BRAVE_API_KEY") : null;
   const openaiApiKey = requireEnv("OPENAI_API_KEY");
 
   const openai = new OpenAI({

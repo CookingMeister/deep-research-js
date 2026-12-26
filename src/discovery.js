@@ -1,6 +1,7 @@
 import { backoffDelayMs, sleep } from "./async.js";
 import { formatError, isRetriableError } from "./http.js";
 import { readCache, writeCache } from "./cache.js";
+import { exaSearch } from "./exa.js";
 import { runResponse } from "./synthesis.js";
 
 const TRACKING_PARAM_PREFIXES = ["utm_"];
@@ -191,9 +192,10 @@ async function braveSearch(query, numResults, apiKey, freshness) {
   };
 }
 
-async function searchWithRetry(query, numResults, apiKey, freshness, maxAttempts, baseDelayMs) {
+async function searchWithRetry(provider, query, numResults, apiKey, freshness, maxAttempts, baseDelayMs) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
+      if (provider === "exa") return await exaSearch(query, numResults, freshness?.slice(0, 10));
       return await braveSearch(query, numResults, apiKey, freshness);
     } catch (error) {
       if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
@@ -210,11 +212,12 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
   return discoverFromQueries(queries, config, braveApiKey);
 }
 
-// Runs the given queries through Brave (with cache), then dedupes and picks a
+// Runs the given queries through the search provider (with cache), then dedupes and picks a
 // domain-diverse fetch list. excludeUrls skips canonical URLs already in use.
 export async function discoverFromQueries(queries, config, braveApiKey, options = {}) {
   const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set() } = options;
   const freshness = buildFreshness(config.searchFreshnessDays);
+  console.log(`  • Search provider: ${config.searchProvider}`);
   if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
   let rawResultCount = 0;
@@ -222,13 +225,14 @@ export async function discoverFromQueries(queries, config, braveApiKey, options 
 
   for (const [queryIndex, query] of queries.entries()) {
     console.log(`  • Query ${queryIndex + 1}/${queries.length}: ${query}`);
-    const cacheKey = JSON.stringify([query, config.searchResultsPerQuery, config.searchFreshnessDays]);
+    const cacheKey = JSON.stringify([config.searchProvider, query, config.searchResultsPerQuery, config.searchFreshnessDays]);
     const cachedResponse = readCache(config, "searches", cacheKey, config.searchCacheTtlHours);
     let response = cachedResponse;
     if (response) {
       cachedQueries++;
     } else {
       response = await searchWithRetry(
+        config.searchProvider,
         query,
         config.searchResultsPerQuery,
         braveApiKey,
