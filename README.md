@@ -84,7 +84,7 @@ node index.js "rust vs go for backend services"
 
 Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./reports`) as both:
 - a `.md` report
-- a styled single-page `.html` report powered by Tailwind CSS, with citations linked to their sources
+- a styled single-page `.html` report with citations linked to their sources. Its styles come from `src/report.css` and are built into the page, so it also works offline
 
 The report ends with the tokens used by each OpenAI model and their estimated cost, updated after every follow-up. Prices are listed in `src/usage.js`; a model that isn't there shows as "unknown price". Search costs aren't included.
 

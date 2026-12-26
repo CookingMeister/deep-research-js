@@ -105,6 +105,12 @@ test("the HTML report keeps nested lists and code blocks in list items", () => {
   assert.equal(html.match(/<li/g).length, 3);
 });
 
+test("the HTML report has its styles built in and loads nothing from the network", () => {
+  const html = buildHtmlReport({ topic: "Topic", markdown: "# Title", markdownFilename: "r.md" });
+  assert.match(html, /<style>[^<]*--radius:[^<]*<\/style>/);
+  assert.doesNotMatch(html, /<script|<link|@import|url\(/);
+});
+
 test("the HTML report links citations to their sources", () => {
   const sources = [
     { sourceId: 1, title: 'One "quoted"', url: "https://one.example/?a=1&b=2" },
