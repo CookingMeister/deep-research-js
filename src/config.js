@@ -44,10 +44,10 @@ function parseListEnv(name) {
   return raw.split("|").map((v) => v.trim()).filter(Boolean);
 }
 
-const SEARCH_PROVIDERS = ["brave", "exa"];
+const SEARCH_PROVIDERS = ["exa", "brave"];
 
 function getSearchProvider() {
-  const provider = (process.env.SEARCH_PROVIDER || "brave").trim().toLowerCase();
+  const provider = (process.env.SEARCH_PROVIDER || "exa").trim().toLowerCase();
   if (!SEARCH_PROVIDERS.includes(provider)) {
     throw new Error(`Unknown SEARCH_PROVIDER "${provider}". Use one of: ${SEARCH_PROVIDERS.join(", ")}`);
   }
