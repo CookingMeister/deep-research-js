@@ -10,7 +10,7 @@ describe("research run", { concurrency: 4 }, () => {
     assert.equal(run.to("exa-keyless").length, 5);
     assert.match(run.to("exa-keyless")[0].startPublishedDate, /^\d{4}-\d\d-\d\d$/);
     assert.equal(run.to("brave").length + run.to("exa-api").length, 0);
-    assert.deepEqual(run.files.map((f) => f.split(".").at(-1)), ["html", "md"]);
+    assert.deepEqual(run.files.map((f) => f.split(".").at(-1)), ["html", "json", "md"]);
     assert.match(run.markdown[0], /Fake brief \[Source 1\]/);
     assert.match(run.markdown[0], /- Failed\/skipped fetches: 1\n/); // the 404; the 503 is retried
     assert.doesNotMatch(run.markdown[0], /Search queries failed/);

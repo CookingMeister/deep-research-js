@@ -1,16 +1,14 @@
 import OpenAI from "openai";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { stdin } from "node:process";
 import { mapWithConcurrency } from "./async.js";
 import { pruneCache } from "./cache.js";
 import { buildConfig, createReportPaths, DEFAULT_TOPIC, requireEnv } from "./config.js";
 import { buildRetrievalDiagnostics } from "./diagnostics.js";
 import { discoverCandidates } from "./discovery.js";
 import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
-import { createSession, renderReport, runFollowUpLoop } from "./followup.js";
-import { buildHtmlReport } from "./report.js";
+import { chooseSession, runFollowUpLoop } from "./followup.js";
+import { createSession, findSessions, openSession, renderReport, saveReport } from "./session.js";
 import { synthesizeBrief } from "./synthesis.js";
-import { usageSummary } from "./usage.js";
 
 function collectSuccessfulPages(outcomes) {
   return outcomes.filter((o) => o.ok).map((o) => o.page);
@@ -25,7 +23,10 @@ export async function main() {
     apiKey: openaiApiKey,
   });
 
-  const topic = process.argv.slice(2).join(" ").trim() || DEFAULT_TOPIC;
+  const args = process.argv.slice(2);
+  if (args[0] === "--open") return reopenReport(args.slice(1).join(" ").trim(), config, openai);
+
+  const topic = args.join(" ").trim() || DEFAULT_TOPIC;
 
   console.log(`\n🔍 Researching: "${topic}"\n`);
 
@@ -91,7 +92,6 @@ export async function main() {
 
   console.log(renderReport(session));
 
-  // Follow-ups save again to the same files.
   const paths = createReportPaths(topic, config.reportsDir);
   const save = () => saveReport(session, paths);
   save();
@@ -100,19 +100,22 @@ export async function main() {
   await runFollowUpLoop({ openai, session, config, save });
 }
 
-function saveReport(session, paths) {
-  const report = renderReport(session);
-  const htmlReport = buildHtmlReport({
-    topic: session.topic,
-    markdown: report,
-    sources: session.sources,
-    markdownFilename: basename(paths.markdown),
-  });
+async function reopenReport(search, config, openai) {
+  if (!stdin.isTTY) throw new Error("Reopening a report needs an interactive terminal.");
 
-  mkdirSync(dirname(paths.markdown), { recursive: true });
-  writeFileSync(paths.markdown, report, "utf-8");
-  writeFileSync(paths.html, htmlReport, "utf-8");
-  console.log(`\n📄 Saved markdown to ${paths.markdown}`);
-  console.log(`🌐 Saved HTML to ${paths.html}`);
-  console.log(`💰 So far: ${usageSummary()}`);
+  const matches = findSessions(config.reportsDir, search);
+  if (matches.length === 0) {
+    throw new Error(
+      `No saved report${search ? ` matches "${search}"` : "s"} in ${config.reportsDir}. Reports made before reopening was added can't be reopened.`
+    );
+  }
+
+  const chosen = matches.length === 1 && search ? matches[0] : await chooseSession(matches.slice(0, 20));
+  if (!chosen) return;
+
+  const { session, paths } = openSession(chosen.file);
+  console.log(`\n📂 Reopened "${session.topic}" (${session.sources.length} sources)\n   ${paths.markdown}`);
+
+  const save = () => saveReport(session, paths);
+  await runFollowUpLoop({ openai, session, config: { ...config, followUps: true }, save });
 }

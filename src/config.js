@@ -23,7 +23,7 @@ export function createReportPaths(topic, reportsDir, date = new Date()) {
   const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
   const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join("");
   const base = join(reportsDir, `research-${slug}-${day}-${time}`);
-  return { markdown: `${base}.md`, html: `${base}.html` };
+  return { markdown: `${base}.md`, html: `${base}.html`, session: `${base}.json` };
 }
 
 function envInt(name, fallback, bounds = {}) {

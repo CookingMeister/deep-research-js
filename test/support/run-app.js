@@ -16,11 +16,11 @@ export function makeWorkspace(t) {
 
 // Runs the app and returns its output, the requests it made and its reports.
 // `answers` are typed one at a time at the follow-up prompt.
-export async function runApp(cwd, { env = {}, topic = "test topic", answers = null } = {}) {
+export async function runApp(cwd, { env = {}, topic = "test topic", args = [topic], answers = null } = {}) {
   const logFile = join(cwd, "requests.log");
   rmSync(logFile, { force: true });
 
-  const child = spawn(process.execPath, ["--import", FAKES, APP, topic], {
+  const child = spawn(process.execPath, ["--import", FAKES, APP, ...args], {
     cwd,
     env: {
       PATH: process.env.PATH,

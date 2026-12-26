@@ -101,6 +101,17 @@ The brief ends with a numbered **Suggested Deep Dives** list. After the report i
 
 Each follow-up is added to the same `.md` and `.html` report as it completes, with source numbers continuing from the original brief. A deep dive uses `DEEP_DIVE_QUERIES` search requests (4 by default); questions use none. The prompt only appears in an interactive terminal; set `FOLLOW_UPS=false` to skip it.
 
+### Reopening a report
+
+Continue a saved report later, with the same sources and suggestions:
+
+```bash
+npm run reopen                      # choose from your saved reports
+npm run reopen -- sqlite postgresql # find one by words from its name
+```
+
+Follow-ups are added to the same report files, and its token totals continue. This uses the `.json` file saved next to each report, which holds the source text, so keep the files together. If you edited the `.md` file by hand, your version is copied before the report is updated. Reports without a `.json` file can't be reopened.
+
 ## Caching
 
 Extracted page text, search results, and model-suggested queries are cached as small JSON files in `CACHE_DIR`. Re-running the same topic within the TTL makes no search requests and skips page downloads; a URL found by a different topic is also reused. Only the extracted text is stored (not raw HTML), roughly 150–300 KB per run. Expired entries are deleted at the start of each run. Delete the folder or set `CACHE_ENABLED=false` to bypass it.
@@ -144,4 +155,5 @@ Changes in this version:
 - Interactive follow-up questions and deep dives, with their own model and reasoning effort settings
 - Local cache for page text, search results, and suggested queries
 - Token use and estimated cost in each report
+- Saved reports can be reopened for more follow-ups
 - Styled HTML report alongside the markdown report, saved to a reports folder

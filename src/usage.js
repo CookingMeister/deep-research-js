@@ -13,7 +13,7 @@ const PRICES = {
   "gpt-6-luna": { input: 0.1, cached: 0.01, cacheWrite: 0.125, output: 0.5 },
 };
 
-const calls = [];
+let calls = [];
 
 export function recordUsage(model, usage) {
   const details = usage?.input_tokens_details ?? {};
@@ -24,6 +24,15 @@ export function recordUsage(model, usage) {
     cacheWrite: details.cache_write_tokens ?? 0,
     output: usage?.output_tokens ?? 0,
   });
+}
+
+// For saving with a report, so its totals continue when it is reopened.
+export function getCalls() {
+  return calls;
+}
+
+export function restoreCalls(saved = []) {
+  calls = [...saved];
 }
 
 export function callCount() {

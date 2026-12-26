@@ -5,25 +5,7 @@ import { discoverFromQueries, suggestQueries } from "./discovery.js";
 import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
 import { formatError } from "./http.js";
 import { formatSourceBlock, parseSuggestedDeepDives, runResponse } from "./synthesis.js";
-import { callCount, costSince, renderUsage } from "./usage.js";
-
-// ── Session state ────────────────────────────────────────────────────────────
-
-export function createSession({ topic, sources, brief, diagnostics }) {
-  return {
-    topic,
-    sources: [...sources],
-    sections: [brief],
-    diagnostics,
-    threads: parseSuggestedDeepDives(brief),
-    doneThreads: new Set(),
-    usedUrls: new Set(sources.map((s) => s.canonicalUrl)),
-  };
-}
-
-export function renderReport(session) {
-  return `${session.sections.join("\n\n---\n\n")}\n\n---\n\n${session.diagnostics}\n\n${renderUsage()}\n`;
-}
+import { callCount, costSince } from "./usage.js";
 
 function addThreads(session, threads) {
   const known = new Set(session.threads.map((t) => t.toLowerCase()));
@@ -184,6 +166,28 @@ function printMenu(session, config) {
 // Accept a command typed inside quotes, e.g. "d my topic".
 function unquote(input) {
   return input.replace(/^"([^"]+)"$/, "$1").trim();
+}
+
+// Asks which saved report to continue. Returns null if none is chosen.
+export async function chooseSession(sessions) {
+  console.log("\nSaved reports:");
+  sessions.forEach(({ topic, followUps, savedAt }, i) => {
+    const extra = followUps > 0 ? `, ${followUps} follow-up${followUps === 1 ? "" : "s"}` : "";
+    console.log(`  ${i + 1}. ${topic} (${savedAt.toLocaleString()}${extra})`);
+  });
+  console.log("\nEnter a number to reopen a report, or press Enter to cancel.");
+
+  const rl = createInterface({ input: stdin, output: stdout });
+  try {
+    while (true) {
+      const input = (await rl.question("\n> ").catch(() => "")).trim();
+      if (!input) return null;
+      if (/^\d+$/.test(input) && sessions[Number(input) - 1]) return sessions[Number(input) - 1];
+      console.log(`  Enter a number from 1 to ${sessions.length}.`);
+    }
+  } finally {
+    rl.close();
+  }
 }
 
 export async function runFollowUpLoop({ openai, session, config, save }) {
