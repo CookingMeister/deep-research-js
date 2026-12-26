@@ -1,9 +1,9 @@
 import OpenAI from "openai";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { mapWithConcurrency } from "./async.js";
 import { pruneCache } from "./cache.js";
-import { buildConfig, createFilename, createHtmlFilename, DEFAULT_TOPIC, requireEnv } from "./config.js";
+import { buildConfig, createReportPaths, DEFAULT_TOPIC, requireEnv } from "./config.js";
 import { buildRetrievalDiagnostics } from "./diagnostics.js";
 import { discoverCandidates } from "./discovery.js";
 import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
@@ -90,25 +90,25 @@ export async function main() {
 
   console.log(renderReport(session));
 
-  const save = () => saveReport(topic, renderReport(session), config);
+  // Follow-ups save again to the same files.
+  const paths = createReportPaths(topic, config.reportsDir);
+  const save = () => saveReport(topic, renderReport(session), paths);
   save();
 
   // ── Step 4: Follow-up (interactive) ────────────────────────────────────────
   await runFollowUpLoop({ openai, session, config, save });
 }
 
-function saveReport(topic, report, config) {
-  const markdownFilename = createFilename(topic, config.reportsDir);
-  const htmlFilename = createHtmlFilename(topic, config.reportsDir);
+function saveReport(topic, report, paths) {
   const htmlReport = buildHtmlReport({
     topic,
     markdown: report,
-    markdownFilename: markdownFilename.split(/[/\\]/).pop() ?? markdownFilename,
+    markdownFilename: basename(paths.markdown),
   });
 
-  mkdirSync(dirname(markdownFilename), { recursive: true });
-  writeFileSync(markdownFilename, report, "utf-8");
-  writeFileSync(htmlFilename, htmlReport, "utf-8");
-  console.log(`\n📄 Saved markdown to ${markdownFilename}`);
-  console.log(`🌐 Saved HTML to ${htmlFilename}`);
+  mkdirSync(dirname(paths.markdown), { recursive: true });
+  writeFileSync(paths.markdown, report, "utf-8");
+  writeFileSync(paths.html, htmlReport, "utf-8");
+  console.log(`\n📄 Saved markdown to ${paths.markdown}`);
+  console.log(`🌐 Saved HTML to ${paths.html}`);
 }

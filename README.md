@@ -83,6 +83,8 @@ Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./repo
 - a `.md` report
 - a styled single-page `.html` report powered by Tailwind CSS
 
+File names include the topic, date and time, so running a topic again keeps the earlier report.
+
 ## Follow-up Research
 
 The brief ends with a numbered **Suggested Deep Dives** list. After the report is saved, an interactive prompt lets you keep going:

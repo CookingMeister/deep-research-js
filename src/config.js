@@ -12,13 +12,18 @@ export function getReportsDir() {
   return resolve(process.env.REPORTS_DIR ?? "reports");
 }
 
-export function createFilename(topic, reportsDir = getReportsDir(), extension = ".md") {
-  const slug = topic.replaceAll(/[^a-z0-9]+/gi, "-").toLowerCase().slice(0, 50);
-  return join(reportsDir, `research-${slug || "brief"}${extension}`);
-}
-
-export function createHtmlFilename(topic, reportsDir = getReportsDir()) {
-  return createFilename(topic, reportsDir, ".html");
+// Paths for one run's reports. The date and time keep earlier reports on the same topic.
+export function createReportPaths(topic, reportsDir, date = new Date()) {
+  const slug = topic
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .slice(0, 50)
+    .replaceAll(/^-+|-+$/g, "") || "brief";
+  const pad = (n) => String(n).padStart(2, "0");
+  const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join("");
+  const base = join(reportsDir, `research-${slug}-${day}-${time}`);
+  return { markdown: `${base}.md`, html: `${base}.html` };
 }
 
 function envInt(name, fallback, bounds = {}) {
