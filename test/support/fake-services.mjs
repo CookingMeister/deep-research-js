@@ -5,15 +5,17 @@
 // FAKE_EXA_FAIL  "first" (only the first request), "all", or text matching the queries to fail
 // FAKE_EXA_PAGES  "unavailable" (Exa can't read any page) or "limited" (first request rate limited)
 // FAKE_BRAVE_FAIL  "all" to fail every Brave request
+// FAKE_CHOICES   replies to "which deep dive next?", separated by |; "fail" for an error
 // FAKE_TTY       set to make the app show its interactive prompt
 import { appendFileSync } from "node:fs";
 
-const { FAKE_LOG, FAKE_EXA_FAIL, FAKE_EXA_PAGES, FAKE_BRAVE_FAIL, FAKE_TTY } = process.env;
+const { FAKE_LOG, FAKE_EXA_FAIL, FAKE_EXA_PAGES, FAKE_BRAVE_FAIL, FAKE_CHOICES, FAKE_TTY } = process.env;
 if (FAKE_TTY) process.stdin.isTTY = true;
 
 const pageHits = new Map();
 let exaRequests = 0;
 let exaPageRequests = 0;
+const choices = FAKE_CHOICES?.split("|") ?? [];
 
 const EXA_PAGE_TEXT = `Text of a page that only Exa could read. ${"It has plenty of ordinary words. ".repeat(12)}`;
 
@@ -86,6 +88,7 @@ function brave(url, headers) {
 }
 
 function modelText(instructions, input) {
+  if (instructions.includes("choose the next deep dive")) return choices.shift() ?? "DONE";
   if (instructions.includes("web search queries")) {
     const about = input.includes("First thread") ? " first" : input.includes("my own thread") ? " own" : "";
     return ["alpha", "beta", "gamma", "delta"].map((name, i) => `${i + 1}. query ${name}${about}`).join("\n");
@@ -103,6 +106,7 @@ function modelText(instructions, input) {
 function openai(body) {
   log({ service: "openai", model: body.model, effort: body.reasoning.effort, input: body.input });
   const text = modelText(body.instructions, body.input);
+  if (text === "fail") return json({ error: { message: "Bad request" } }, 400);
   return json({
     id: "resp_fake",
     object: "response",

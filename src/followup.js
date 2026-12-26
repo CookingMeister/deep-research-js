@@ -4,7 +4,7 @@ import { mapWithConcurrency } from "./async.js";
 import { discoverFromQueries, suggestQueries } from "./discovery.js";
 import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
 import { formatError } from "./http.js";
-import { citedSourceIds, formatSourceBlock, parseSuggestedDeepDives, runResponse, withSourceList } from "./synthesis.js";
+import { citedSourceIds, describeTopic, formatSourceBlock, parseSuggestedDeepDives, runResponse, withSourceList } from "./synthesis.js";
 import { callCount, costSince } from "./usage.js";
 
 function addThreads(session, threads) {
@@ -38,7 +38,7 @@ Output markdown:
 - Cite every non-trivial claim with [Source N], using only source IDs present in the input.
 - If the sources don't cover the question, say so plainly and name what would need to be researched.
 - Do not include a heading; one is added for you.`,
-    user: `Research topic: "${session.topic}"
+    user: `${describeTopic(session.topic, session.goal)}
 
 Question: ${question}
 
@@ -58,7 +58,7 @@ export async function runDeepDive(openai, session, thread, config) {
 
   let queries;
   try {
-    queries = await suggestQueries(openai, `${focus} (context: ${session.topic})`, config.deepDiveQueries, config);
+    queries = await suggestQueries(openai, `${focus} (context: ${session.topic})`, config.deepDiveQueries, config, session.goal);
   } catch (error) {
     console.log(`  ⚠ Query suggestion failed, using the thread as the query — ${formatError(error)}`);
   }
@@ -117,7 +117,7 @@ Rules:
 - Don't list the sources; that section is added for you.
 - Go deeper than the existing brief; don't repeat it except where needed for context.
 - Point out where sources disagree or where evidence is thin.`,
-    user: `Research topic: "${session.topic}"
+    user: `${describeTopic(session.topic, session.goal)}
 Deep dive focus: ${focus}
 
 Existing brief (for context, don't repeat):
@@ -136,6 +136,13 @@ ${newSources.length ? newSources.map(formatSourceBlock).join("\n\n---\n\n") : "(
   const fetched = outcomes.filter((o) => o.ok).length;
   const stats = `_Deep dive retrieval: ${discovery.queries.length} searches (${discovery.cachedQueries} cached), ${fetched}/${outcomes.length} pages fetched, ${newSources.length} new sources; synthesized with ${modelLabel(config)}; ${costSince(callsBefore)}._`;
   return `${section}\n\n${stats}`;
+}
+
+// Adds a finished follow-up to the report and saves it.
+export function addSection(session, section, save) {
+  session.sections.push(section);
+  console.log(`\n${section}`);
+  save();
 }
 
 // ── Interactive loop ─────────────────────────────────────────────────────────
@@ -212,11 +219,7 @@ export async function runFollowUpLoop({ openai, session, config, save }) {
           section = await answerQuestion(openai, session, input, config);
         }
 
-        if (section) {
-          session.sections.push(section);
-          console.log(`\n${section}`);
-          save();
-        }
+        if (section) addSection(session, section, save);
       } catch (error) {
         console.log(`  ⚠ Follow-up failed: ${formatError(error)}`);
       }

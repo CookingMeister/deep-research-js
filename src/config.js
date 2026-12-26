@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path";
 
 export const DEFAULT_TOPIC = "latest developments in local-first software";
+export const MAX_AUTO_DEEP_DIVES = 5;
 
 export function requireEnv(name) {
   const value = process.env[name];
@@ -91,6 +92,7 @@ export function buildConfig() {
     deepModel:             envText("OPENAI_DEEP_MODEL", "gpt-6.2-sol"),
     deepReasoningEffort:   envText("OPENAI_DEEP_REASONING_EFFORT", "high"),
     followUps:             envBoolean("FOLLOW_UPS", true),
+    autoDeepDives:         envInt("AUTO_DEEP_DIVES", 0, { min: 0, max: MAX_AUTO_DEEP_DIVES }),
     deepDiveQueries:       envInt("DEEP_DIVE_QUERIES", 4, { min: 1, max: 8 }),
     deepDiveCandidates:    envInt("DEEP_DIVE_FETCH_CANDIDATES", 15, { min: 3, max: 50 }),
     deepDiveMaxSources:    envInt("DEEP_DIVE_MAX_SOURCES", 10, { min: 2, max: 25 }),

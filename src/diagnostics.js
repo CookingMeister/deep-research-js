@@ -1,4 +1,4 @@
-export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, includedSources) {
+export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, includedSources, goal) {
   const successfulFetches = outcomes.filter((o) => o.ok).length;
   const recovered = outcomes.filter((o) => o.ok && o.page.extractor === "exa").length;
   const failedFetches = outcomes.filter((o) => !o.ok);
@@ -8,6 +8,7 @@ export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, in
   const lines = [
     "## Retrieval Diagnostics",
     `- Topic: ${topic}`,
+    ...(goal ? [`- Goal: ${goal}`] : []),
     `- Search queries executed: ${discovery.queries.length}`,
     ...(failedSearches.size > 0 ? [`- Search queries failed: ${failedSearches.size}`] : []),
     `- Search results collected (raw): ${discovery.rawResultCount}`,

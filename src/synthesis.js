@@ -46,7 +46,12 @@ export async function runResponse(openai, { system, user, model, reasoningEffort
   return extractResponseText(response);
 }
 
-async function summarizeChunk(openai, topic, chunk, config) {
+// The topic, and what the reader wants from the research if they said so.
+export function describeTopic(topic, goal) {
+  return `Research topic: "${topic}"${goal ? `\nGoal of the research: ${goal}` : ""}`;
+}
+
+async function summarizeChunk(openai, topic, chunk, config, goal) {
   const chunkContent = chunk.map(formatSourceBlock).join("\n\n---\n\n");
 
   return runResponse(openai, {
@@ -62,17 +67,17 @@ Output markdown with these sections:
 Rules:
 - Every bullet must include citations.
 - Only cite source IDs present in the input.
-- Do not invent facts beyond provided source excerpts.`,
-    user: `Research topic: "${topic}"\n\n${chunkContent}`,
+- Do not invent facts beyond provided source excerpts.${goal ? "\n- Favour evidence that helps with the goal." : ""}`,
+    user: `${describeTopic(topic, goal)}\n\n${chunkContent}`,
   });
 }
 
-export async function synthesizeBrief(openai, topic, sources, config) {
+export async function synthesizeBrief(openai, topic, sources, config, goal) {
   const chunks = chunkArray(sources, config.summaryChunkSize);
 
   console.log(`  • Summarizing ${chunks.length} chunks in parallel (concurrency ${config.summaryConcurrency})`);
   const chunkSummaries = await mapWithConcurrency(chunks, config.summaryConcurrency, async (chunk, i) => {
-    const summary = await summarizeChunk(openai, topic, chunk, config);
+    const summary = await summarizeChunk(openai, topic, chunk, config, goal);
     console.log(`    ✓ Chunk ${i + 1}/${chunks.length} done (${chunk.length} sources)`);
     return summary;
   });
@@ -101,8 +106,8 @@ Rules:
 - Cite every non-trivial claim.
 - Only use source IDs in the source catalog.
 - Don't list the sources; that section is added for you.
-- Be specific and concrete.`,
-    user: `Research topic: "${topic}"
+- Be specific and concrete.${goal ? "\n- Address the goal directly in the Executive Summary, and suggest deep dives that help reach it." : ""}`,
+    user: `${describeTopic(topic, goal)}
 
 Evidence notes:
 ${chunkNotes}

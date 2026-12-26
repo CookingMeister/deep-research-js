@@ -1,6 +1,8 @@
 import OpenAI from "openai";
 import { stdin } from "node:process";
+import { autoDeepDiveCount, parseArgs } from "./args.js";
 import { mapWithConcurrency } from "./async.js";
+import { runAutoDeepDives } from "./auto.js";
 import { pruneCache } from "./cache.js";
 import { buildConfig, createReportPaths, DEFAULT_TOPIC, requireEnv } from "./config.js";
 import { buildRetrievalDiagnostics } from "./diagnostics.js";
@@ -15,6 +17,10 @@ function collectSuccessfulPages(outcomes) {
 }
 
 export async function main() {
+  const args = process.argv.slice(2);
+  const reopening = args[0] === "--open";
+  const options = reopening ? {} : parseArgs(args);
+
   const config = buildConfig();
   if (config.searchProvider === "brave") requireEnv("BRAVE_API_KEY");
   const openaiApiKey = requireEnv("OPENAI_API_KEY");
@@ -23,12 +29,13 @@ export async function main() {
     apiKey: openaiApiKey,
   });
 
-  const args = process.argv.slice(2);
-  if (args[0] === "--open") return reopenReport(args.slice(1).join(" ").trim(), config, openai);
+  if (reopening) return reopenReport(args.slice(1).join(" ").trim(), config, openai);
 
-  const topic = args.join(" ").trim() || DEFAULT_TOPIC;
+  const topic = options.topic || DEFAULT_TOPIC;
+  const { goal } = options;
+  const autoDeepDives = autoDeepDiveCount(options.auto, config.autoDeepDives);
 
-  console.log(`\n🔍 Researching: "${topic}"\n`);
+  console.log(`\n🔍 Researching: "${topic}"${goal ? `\n🎯 Goal: ${goal}` : ""}\n`);
 
   if (config.cacheEnabled) {
     const cache = pruneCache(config, {
@@ -42,7 +49,7 @@ export async function main() {
   // ── Step 1: Search + Discover ──────────────────────────────────────────────
   console.log("── Step 1: Search + Discover ───────────────");
 
-  const discovery = await discoverCandidates(topic, config, openai);
+  const discovery = await discoverCandidates(topic, config, openai, goal);
 
   console.log(
     `\nDiscovery summary: ${discovery.cachedQueries}/${discovery.queries.length} searches from cache, ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`
@@ -85,10 +92,10 @@ export async function main() {
   // ── Step 3: Synthesize ─────────────────────────────────────────────────────
   console.log("── Step 3: Summarize ───────────────────────\n");
 
-  const { brief } = await synthesizeBrief(openai, topic, sources, config);
+  const { brief } = await synthesizeBrief(openai, topic, sources, config, goal);
 
-  const diagnostics = buildRetrievalDiagnostics(topic, config, discovery, outcomes, sources);
-  const session = createSession({ topic, sources, brief, diagnostics });
+  const diagnostics = buildRetrievalDiagnostics(topic, config, discovery, outcomes, sources, goal);
+  const session = createSession({ topic, goal, sources, brief, diagnostics });
 
   console.log(renderReport(session));
 
@@ -96,7 +103,10 @@ export async function main() {
   const save = () => saveReport(session, paths);
   save();
 
-  // ── Step 4: Follow-up (interactive) ────────────────────────────────────────
+  // ── Step 4: Automatic deep dives (optional) ────────────────────────────────
+  await runAutoDeepDives({ openai, session, config, save, count: autoDeepDives });
+
+  // ── Step 5: Follow-up (interactive) ────────────────────────────────────────
   await runFollowUpLoop({ openai, session, config, save });
 }
 

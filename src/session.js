@@ -10,9 +10,10 @@ import { getCalls, renderUsage, restoreCalls, usageSummary } from "./usage.js";
 
 const SESSION_VERSION = 1;
 
-export function createSession({ topic, sources, brief, diagnostics }) {
+export function createSession({ topic, goal, sources, brief, diagnostics }) {
   return {
     topic,
+    goal,
     sources: [...sources],
     sections: [brief],
     diagnostics,
@@ -35,8 +36,8 @@ export function saveReport(session, paths) {
     sources: session.sources,
     markdownFilename: basename(paths.markdown),
   });
-  const { topic, sources, sections, diagnostics, threads, doneThreads } = session;
-  const data = { version: SESSION_VERSION, topic, sources, sections, diagnostics, threads, doneThreads: [...doneThreads], calls: getCalls() };
+  const { topic, goal, sources, sections, diagnostics, threads, doneThreads } = session;
+  const data = { version: SESSION_VERSION, topic, goal, sources, sections, diagnostics, threads, doneThreads: [...doneThreads], calls: getCalls() };
 
   mkdirSync(dirname(paths.markdown), { recursive: true });
   writeFileSync(paths.markdown, report, "utf-8");

@@ -2,7 +2,7 @@ import { backoffDelayMs, sleep } from "./async.js";
 import { formatError, isRetriableError } from "./http.js";
 import { readCache, writeCache } from "./cache.js";
 import { exaSearch } from "./exa.js";
-import { runResponse } from "./synthesis.js";
+import { describeTopic, runResponse } from "./synthesis.js";
 
 const TRACKING_PARAM_PREFIXES = ["utm_"];
 const TRACKING_PARAMS = new Set([
@@ -33,7 +33,7 @@ function templatedQueries(topic) {
   ];
 }
 
-export async function suggestQueries(openai, topic, count, config) {
+export async function suggestQueries(openai, topic, count, config, goal) {
   const text = await runResponse(openai, {
     model: config.scoutModel,
     reasoningEffort: config.reasoningEffort,
@@ -44,7 +44,7 @@ Rules:
 - Each query should target a different angle of the topic (e.g. official docs, how-tos, comparisons, known problems, recent news).
 - Keep queries short (3-10 words) and phrased the way a person types into a search engine.
 - Today's date is ${new Date().toISOString().slice(0, 10)}; prefer recent framing when the topic is time-sensitive.`,
-    user: `Research topic: "${topic}"`,
+    user: describeTopic(topic, goal),
   });
 
   return text
@@ -54,17 +54,17 @@ Rules:
     .slice(0, count);
 }
 
-async function buildSearchQueries(topic, config, openai) {
+async function buildSearchQueries(topic, config, openai, goal) {
   const slots = Math.max(0, config.maxSearchQueries - 1 - config.extraSearchQueries.length);
   let generated = [];
 
   if (config.llmSearchQueries && slots > 0) {
     // Cache the suggestions so a re-run reuses the same queries and hits the search cache.
-    const cacheKey = JSON.stringify([topic, slots, config.scoutModel]);
+    const cacheKey = JSON.stringify([topic, slots, config.scoutModel, ...(goal ? [goal] : [])]);
     generated = readCache(config, "queries", cacheKey, config.searchCacheTtlHours) ?? [];
     try {
       if (generated.length === 0) {
-        generated = await suggestQueries(openai, topic, slots, config);
+        generated = await suggestQueries(openai, topic, slots, config, goal);
         writeCache(config, "queries", cacheKey, generated);
       }
     } catch (error) {
@@ -244,8 +244,8 @@ async function searchWithFallback(query, freshness, config, objective) {
   throw lastError;
 }
 
-export async function discoverCandidates(topic, config, openai) {
-  const queries = await buildSearchQueries(topic, config, openai);
+export async function discoverCandidates(topic, config, openai, goal) {
+  const queries = await buildSearchQueries(topic, config, openai, goal);
   return discoverFromQueries(queries, config);
 }
 

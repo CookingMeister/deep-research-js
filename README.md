@@ -41,6 +41,7 @@ OPENAI_REASONING_EFFORT=medium   # low | medium | high
 OPENAI_DEEP_MODEL=gpt-6.2-sol    # used for follow-up questions and deep dives
 OPENAI_DEEP_REASONING_EFFORT=high
 FOLLOW_UPS=true                  # show the follow-up prompt after a run
+AUTO_DEEP_DIVES=0                # deep dives to run without asking, 0 to 5
 DEEP_DIVE_QUERIES=4
 DEEP_DIVE_FETCH_CANDIDATES=15
 DEEP_DIVE_MAX_SOURCES=10
@@ -101,6 +102,29 @@ The brief ends with a numbered **Suggested Deep Dives** list. After the report i
 
 Each follow-up is added to the same `.md` and `.html` report as it completes, with source numbers continuing from the original brief. With Exa, deep dive searches also state the question being researched, which finds more relevant pages. A deep dive uses `DEEP_DIVE_QUERIES` search requests (4 by default); questions use none. The prompt only appears in an interactive terminal; set `FOLLOW_UPS=false` to skip it.
 
+### Automatic deep dives
+
+Let the app choose and run deep dives itself, before the follow-up prompt appears:
+
+```bash
+node index.js --auto "sqlite vs postgresql for small web apps"     # up to 2 deep dives
+node index.js --auto=3 "sqlite vs postgresql for small web apps"   # up to 3, at most 5
+```
+
+Before each one, `OPENAI_MODEL` reads the report so far and picks the gap that matters most: a suggested deep dive or a question of its own. It stops early if more research would add little. Each section says why it was chosen, and the report is saved after each one. The brief at the top isn't rewritten afterwards.
+
+Every automatic deep dive costs about as much as one you start yourself, plus one call to choose it. Set `AUTO_DEEP_DIVES` to run them every time; `--auto=0` skips them for one run. They also run without an interactive terminal, but not when you reopen a report.
+
+### Stating a goal
+
+A goal is optional, with or without `--auto`. It tells the app what you want from the research, which guides the searches, the brief and the choice of deep dives:
+
+```bash
+node index.js --auto --goal "choose a database for a 50-user internal app on one server" "sqlite vs postgresql"
+```
+
+Keep the topic short, since it is also used as a search query, and put your situation, limits and the decision you face in the goal. The goal is saved with the report and used again when you reopen it.
+
 ### Reopening a report
 
 Continue a saved report later, with the same sources and suggestions:
@@ -152,6 +176,7 @@ Changes in this version:
 - Model-suggested search queries instead of fixed templates
 - Separate scout model for search queries and source summaries
 - Chunk summaries run in parallel; configurable reasoning effort
+- Optional automatic deep dives, guided by an optional research goal
 - Interactive follow-up questions and deep dives, with their own model and reasoning effort settings
 - Local cache for page text, search results, and suggested queries
 - Token use and estimated cost in each report
