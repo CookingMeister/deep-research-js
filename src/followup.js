@@ -173,9 +173,14 @@ function printMenu(session, config) {
       console.log(`  ${i + 1}.${done} ${thread}`);
     });
   }
-  console.log(`\nEnter a number to deep dive, "d <topic>" for your own deep dive,`);
+  console.log(`\nEnter a number to deep dive, d <topic> for your own deep dive,`);
   console.log(`type a question to ask about the ${session.sources.length} collected sources,`);
   console.log(`or press Enter to finish. (Model: ${modelLabel(config)})`);
+}
+
+// Accept a command typed inside quotes, e.g. "d my topic".
+function unquote(input) {
+  return input.replace(/^"([^"]+)"$/, "$1").trim();
 }
 
 export async function runFollowUpLoop({ openai, braveApiKey, session, config, save }) {
@@ -188,7 +193,7 @@ export async function runFollowUpLoop({ openai, braveApiKey, session, config, sa
 
       let input;
       try {
-        input = (await rl.question("\n> ")).trim();
+        input = unquote((await rl.question("\n> ")).trim());
       } catch {
         break; // Ctrl+C / closed input
       }
