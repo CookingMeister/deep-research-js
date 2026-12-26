@@ -10,26 +10,46 @@ Discovered via query: ${source.query}
 ${source.content}`;
 }
 
-async function complete(openai, { system, user, model }) {
-  const completion = await openai.chat.completions.create({
-    model,
-    temperature: 0.2,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-  });
+function extractResponseText(data) {
+  if (typeof data.output_text === "string" && data.output_text.trim()) {
+    return data.output_text.trim();
+  }
 
-  const text = completion.choices[0]?.message?.content?.trim();
+  const parts = [];
+
+  for (const item of data.output ?? []) {
+    if (item.type !== "message") continue;
+
+    for (const content of item.content ?? []) {
+      if (content.type === "output_text" && typeof content.text === "string") {
+        parts.push(content.text);
+      }
+    }
+  }
+
+  const text = parts.join("\n").trim();
   if (!text) throw new Error("OpenAI returned empty content");
   return text;
+}
+
+async function runResponse(openai, { system, user, model, reasoningEffort }) {
+  const response = await openai.responses.create({
+    model,
+    reasoning: { effort: reasoningEffort },
+    instructions: system,
+    input: user,
+    store: false,
+  });
+
+  return extractResponseText(response);
 }
 
 async function summarizeChunk(openai, topic, chunk, config) {
   const chunkContent = chunk.map(formatSourceBlock).join("\n\n---\n\n");
 
-  return complete(openai, {
+  return runResponse(openai, {
     model: config.openaiModel,
+    reasoningEffort: config.reasoningEffort,
     system: `You are preparing evidence notes from a subset of research sources.
 
 Output markdown with these sections:
@@ -62,8 +82,9 @@ export async function synthesizeBrief(openai, topic, sources, config) {
     .map((summary, i) => `[Chunk ${i + 1}]\n${summary}`)
     .join("\n\n---\n\n");
 
-  const brief = await complete(openai, {
+  const brief = await runResponse(openai, {
     model: config.openaiModel,
+    reasoningEffort: config.reasoningEffort,
     system: `You are a research analyst synthesizing a final brief from evidence notes.
 
 Produce a structured markdown brief with:

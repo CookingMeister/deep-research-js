@@ -52,7 +52,8 @@ export function buildConfig() {
     maxCharsPerPage:       envInt("MAX_CHARS_PER_PAGE", 5000, { min: 500, max: 20000 }),
     maxSourcesForSummary:  envInt("MAX_SOURCES_FOR_SUMMARY", 18, { min: 3, max: 40 }),
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
-    openaiModel:           process.env.OPENAI_MODEL ?? "gpt-4o",
+    openaiModel:           process.env.OPENAI_MODEL ?? "gpt-6-luna",
+    reasoningEffort:       process.env.OPENAI_REASONING_EFFORT ?? "medium",
     reportsDir:            getReportsDir(),
     extraSearchQueries:    parseListEnv("EXTRA_SEARCH_QUERIES"),
   };

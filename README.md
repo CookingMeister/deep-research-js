@@ -22,7 +22,8 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 
 Optional tuning (defaults shown):
 ```
-OPENAI_MODEL=gpt-4o
+OPENAI_MODEL=gpt-6-luna
+OPENAI_REASONING_EFFORT=medium   # low | medium | high
 SEARCH_RESULTS_PER_QUERY=15
 MAX_SEARCH_QUERIES=5
 MAX_FETCH_CANDIDATES=30
@@ -58,7 +59,7 @@ Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./repo
 
 | Package | Purpose |
 |---|---|
-| `openai` | OpenAI API client |
+| `openai` | OpenAI Responses API client |
 | `node-html-parser` | HTML → plain text extraction |
 | `dotenv` | Loads `.env` |
 
@@ -74,4 +75,5 @@ Changes in this version:
 - Brave Search API replaces Browserbase Search
 - Node's built-in `fetch` replaces Browserbase Fetch
 - `node-html-parser` replaces `cheerio` for HTML text extraction
+- Configurable reasoning effort
 - Styled HTML report alongside the markdown report, saved to a reports folder
