@@ -22,7 +22,7 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 
 Optional tuning (defaults shown):
 ```
-OPENAI_MODEL=gpt-6-luna
+OPENAI_MODEL=gpt-6.2-sol
 OPENAI_REASONING_EFFORT=medium   # low | medium | high
 OPENAI_DEEP_MODEL=gpt-6.2-sol    # used for follow-up questions and deep dives
 OPENAI_DEEP_REASONING_EFFORT=high
@@ -107,6 +107,6 @@ Changes in this version:
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Model-suggested search queries instead of fixed templates
 - Chunk summaries run in parallel; configurable reasoning effort
-- Interactive follow-up questions and deep dives with a separate, stronger model
+- Interactive follow-up questions and deep dives, with their own model and reasoning effort settings
 - Local cache for page text, search results, and suggested queries
 - Styled HTML report alongside the markdown report, saved to a reports folder
