@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { parse } from "node-html-parser";
 import { backoffDelayMs, sleep } from "./async.js";
 import { formatError, getErrorStatus, isRetriableError, shouldRetryStatus } from "./http.js";
 
@@ -13,22 +13,21 @@ function normalizeWhitespace(text) {
     .trim();
 }
 
-const NOISE = [
-  "script", "style", "noscript", "nav", "footer", "header", "aside", "form", "button",
-  "svg", "canvas", "iframe", "[role='navigation']", "[aria-hidden='true']",
-];
-
 function extractTextFromHtml(html) {
-  const $ = cheerio.load(html);
-  $(NOISE.join(",")).remove();
+  const root = parse(html);
 
-  const blockText = $("article p, main p, p, li, h1, h2, h3, blockquote")
-    .map((_, el) => $(el).text().trim())
-    .get()
+  const NOISE = ["script", "style", "noscript", "nav", "footer", "header", "aside", "form", "button", "svg", "canvas", "iframe"];
+  for (const sel of NOISE) {
+    root.querySelectorAll(sel).forEach((el) => el.remove());
+  }
+
+  const blockText = root
+    .querySelectorAll("p, li, h1, h2, h3, h4, blockquote, pre, td")
+    .map((el) => el.text.trim())
     .filter(Boolean)
     .join("\n");
 
-  const fallback = $("body").text();
+  const fallback = root.querySelector("body")?.text ?? root.text;
   return normalizeWhitespace(blockText.length >= 300 ? blockText : fallback);
 }
 
@@ -96,16 +95,27 @@ export function selectDiversePages(pages, maxSources, maxPerDomain) {
 
 // ── Fetching ─────────────────────────────────────────────────────────────────
 
-export async function fetchCandidateWithRetry(bb, candidate, config) {
-  for (let attempt = 1; attempt <= config.maxFetchAttempts; attempt++) {
-    const useProxy = config.proxyRetryEnabled && attempt >= config.proxyRetryAttempt;
+async function fetchUrl(url) {
+  const res = await fetch(url, {
+    redirect: "follow",
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; ResearchBot/1.0; +https://github.com/your-repo)",
+      "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
 
+  const contentType = res.headers.get("content-type") ?? "";
+  const content = await res.text();
+
+  return { statusCode: res.status, contentType, content };
+}
+
+export async function fetchCandidateWithRetry(candidate, config) {
+  for (let attempt = 1; attempt <= config.maxFetchAttempts; attempt++) {
     try {
-      const response = await bb.fetchAPI.create({
-        url: candidate.url,
-        allowRedirects: true,
-        proxies: useProxy,
-      });
+      const response = await fetchUrl(candidate.url);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         if (shouldRetryStatus(response.statusCode) && attempt < config.maxFetchAttempts) {
@@ -144,7 +154,6 @@ export async function fetchCandidateWithRetry(bb, candidate, config) {
         ok: true,
         candidate,
         attempts: attempt,
-        usedProxy: useProxy,
         statusCode: response.statusCode,
         contentType: response.contentType,
         page: {

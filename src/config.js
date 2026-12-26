@@ -22,12 +22,6 @@ function envInt(name, fallback, bounds = {}) {
   return value;
 }
 
-function envBoolean(name, fallback) {
-  const raw = process.env[name];
-  if (!raw) return fallback;
-  return ["1", "true", "yes", "on"].includes(raw.toLowerCase());
-}
-
 function parseListEnv(name) {
   const raw = process.env[name];
   if (!raw) return [];
@@ -49,8 +43,6 @@ export function buildConfig() {
     maxSourcesForSummary:  envInt("MAX_SOURCES_FOR_SUMMARY", 18, { min: 3, max: 40 }),
     summaryChunkSize:      envInt("SUMMARY_CHUNK_SIZE", 6, { min: 2, max: 12 }),
     openaiModel:           process.env.OPENAI_MODEL ?? "gpt-4o",
-    proxyRetryEnabled:     envBoolean("FETCH_PROXY_RETRY", true),
-    proxyRetryAttempt:     envInt("FETCH_PROXY_RETRY_ATTEMPT", 2, { min: 1, max: 8 }),
     extraSearchQueries:    parseListEnv("EXTRA_SEARCH_QUERIES"),
   };
 }

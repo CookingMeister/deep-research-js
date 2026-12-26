@@ -1,6 +1,6 @@
 # Research App
 
-Web research brief generator. Searches via Brave Search API, fetches pages with Browserbase Fetch, synthesizes a structured markdown report with OpenAI.
+Web research brief generator. Searches via Brave Search API, fetches pages with native `fetch`, synthesizes a structured markdown report with OpenAI.
 
 ## Setup
 
@@ -15,7 +15,6 @@ npm install
 Required:
 ```
 BRAVE_API_KEY=      # https://brave.com/search/api
-BROWSERBASE_API_KEY=  # https://browserbase.com
 OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 ```
 
@@ -32,8 +31,6 @@ FETCH_CONCURRENCY=5
 MAX_FETCH_ATTEMPTS=3
 SEARCH_RETRY_ATTEMPTS=3
 RETRY_BASE_DELAY_MS=500
-FETCH_PROXY_RETRY=true
-FETCH_PROXY_RETRY_ATTEMPT=2
 MIN_CONTENT_CHARS=200
 MAX_CHARS_PER_PAGE=5000
 MAX_SOURCES_FOR_SUMMARY=18
@@ -59,11 +56,10 @@ Output is printed to the console and saved as a markdown file.
 | Package | Purpose |
 |---|---|
 | `openai` | OpenAI API client |
-| `@browserbasehq/sdk` | Browserbase Fetch client |
-| `cheerio` | HTML → plain text extraction |
+| `node-html-parser` | HTML → plain text extraction |
 | `dotenv` | Loads `.env` |
 
-Search calls the Brave Search API with Node's built-in `fetch`.
+Search calls the Brave Search API and pages are fetched with Node's built-in `fetch`.
 
 ## Acknowledgements
 
@@ -73,3 +69,5 @@ Changes in this version:
 
 - Rewritten in plain JavaScript (ES modules, no build step)
 - Brave Search API replaces Browserbase Search
+- Node's built-in `fetch` replaces Browserbase Fetch
+- `node-html-parser` replaces `cheerio` for HTML text extraction

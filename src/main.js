@@ -1,4 +1,3 @@
-import { Browserbase } from "@browserbasehq/sdk";
 import OpenAI from "openai";
 import { writeFileSync } from "node:fs";
 import { mapWithConcurrency } from "./async.js";
@@ -17,7 +16,6 @@ export async function main() {
   const braveApiKey = requireEnv("BRAVE_API_KEY");
   const openaiApiKey = requireEnv("OPENAI_API_KEY");
 
-  const bb = new Browserbase({ apiKey: requireEnv("BROWSERBASE_API_KEY") });
   const openai = new OpenAI({
     apiKey: openaiApiKey,
   });
@@ -46,12 +44,11 @@ export async function main() {
     discovery.selectedCandidates,
     config.fetchConcurrency,
     async (candidate, index) => {
-      const outcome = await fetchCandidateWithRetry(bb, candidate, config);
+      const outcome = await fetchCandidateWithRetry(candidate, config);
       const progress = `[${index + 1}/${discovery.selectedCandidates.length}]`;
 
       if (outcome.ok) {
-        const proxy = outcome.usedProxy ? ", proxy retry" : "";
-        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars${proxy})`);
+        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars)`);
       } else {
         const status = outcome.statusCode ? ` [${outcome.statusCode}]` : "";
         console.log(`  ✗ ${progress} ${candidate.title}${status} — ${outcome.reason}`);
