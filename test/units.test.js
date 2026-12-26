@@ -20,9 +20,45 @@ test("suggested deep dives are read from their section only", () => {
   assert.deepEqual(parseSuggestedDeepDives("## Sources\n1. Only a source"), []);
 });
 
-test("the HTML report escapes page and topic text", () => {
-  const html = buildHtmlReport({ topic: "<script>alert(1)</script>", markdown: "Text <img src=x onerror=alert(1)>", markdownFilename: "r.md" });
+const renderHtml = (markdown, options = {}) => {
+  const html = buildHtmlReport({ topic: "Topic", markdown, markdownFilename: "r.md", ...options });
+  return html.slice(html.indexOf("<article"), html.indexOf("</article>"));
+};
 
-  assert.doesNotMatch(html, /<script>alert|<img/);
+test("the HTML report doesn't trust page, model or topic text", () => {
+  const topic = "<script>alert(1)</script>";
+  assert.doesNotMatch(buildHtmlReport({ topic, markdown: "", markdownFilename: "r.md" }), /<script>alert/);
+
+  const html = renderHtml([
+    "Text <img src=x onerror=alert(1)>",
+    "<script>alert(2)</script>",
+    "[bad](javascript:alert(3)) ![pic](https://tracker.example/p.png) `<b>`",
+    "[quote](https://a.example/?q=\"onmouseover=alert(4))",
+  ].join("\n\n"));
+  assert.doesNotMatch(html, /<script|<img|<b>|href="javascript:|"onmouseover/);
   assert.match(html, /&lt;img src=x/);
+  assert.match(html, /bad/);
+});
+
+test("the HTML report renders tables, including inside a list", () => {
+  const table = ["| Name | Cost |", "|---|--:|", "| `a` | 1 |", "| b \\| c | **2** |"];
+  for (const markdown of [table.join("\n"), ["- Item:", "", ...table.map((line) => `  ${line}`)].join("\n")]) {
+    const html = renderHtml(markdown);
+    assert.equal(html.match(/<th /g)?.length, 2);
+    assert.equal(html.match(/<tr/g)?.length, 3);
+    assert.match(html, /text-right">1<\/td>/);
+    assert.match(html, />b \| c<\/td>/);
+    assert.doesNotMatch(html, /---/);
+  }
+});
+
+test("the HTML report keeps nested lists and code blocks in list items", () => {
+  const html = renderHtml("- Parent\n  - Child\n\n  ```yaml\n  a:\n    b: 1\n  ```\n- Next");
+  assert.match(html, /<li[^>]*>.*Parent.*<ul[^>]*><li[^>]*>.*Child.*<\/ul>/s);
+  assert.match(html, /<code>a:\n {2}b: 1\n?<\/code>/);
+  assert.equal(html.match(/<li/g).length, 3);
+});
+
+test("the HTML report links URLs with several parameters correctly", () => {
+  assert.match(renderHtml("See https://a.example/?x=1&y=2 now"), /href="https:\/\/a\.example\/\?x=1&amp;y=2"/);
 });

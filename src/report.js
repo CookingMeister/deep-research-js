@@ -1,3 +1,5 @@
+import { Marked } from "marked";
+
 function escapeHtml(value) {
   return value
     .replaceAll("&", "&amp;")
@@ -14,187 +16,86 @@ function slugify(value) {
     .replaceAll(/^-+|-+$/g, "") || "section";
 }
 
-function renderInlineMarkdown(text) {
-  const codeTokens = [];
+const LINK_CLASS = "font-medium text-cyan-300 underline decoration-cyan-500/50 underline-offset-4 hover:text-cyan-200";
 
-  let output = text.replace(/`([^`]+)`/g, (_, code) => {
-    const token = `@@CODE_${codeTokens.length}@@`;
-    codeTokens.push(`<code class="rounded bg-slate-800/90 px-1.5 py-0.5 text-[0.9em] text-cyan-300">${escapeHtml(code)}</code>`);
-    return token;
-  });
+const HEADING_CLASSES = {
+  1: "mt-2 text-4xl font-bold tracking-tight text-white",
+  2: "mt-10 text-2xl font-semibold tracking-tight text-white",
+  3: "mt-8 text-xl font-semibold text-slate-100",
+  4: "mt-6 text-lg font-semibold text-slate-100",
+  5: "mt-4 text-base font-semibold uppercase tracking-wide text-slate-300",
+  6: "mt-4 text-sm font-semibold uppercase tracking-wide text-slate-400",
+};
 
-  output = escapeHtml(output);
-
-  output = output.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    (_, label, url) => `<a href="${escapeHtml(url)}" class="font-medium text-cyan-300 underline decoration-cyan-500/50 underline-offset-4 hover:text-cyan-200" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>`
-  );
-
-  output = output.replace(
-    /(?<!\*)\*\*([^*]+)\*\*(?!\*)/g,
-    (_, strong) => `<strong class="font-semibold text-slate-50">${strong}</strong>`
-  );
-
-  output = output.replace(
-    /(^|\s)\*([^*]+)\*(?=\s|$)/g,
-    (_, prefix, emphasis) => `${prefix}<em class="italic text-slate-200">${emphasis}</em>`
-  );
-
-  output = output.replace(
-    /(?<!["=>])(https?:\/\/[^\s<]+)/g,
-    (url) => `<a href="${escapeHtml(url)}" class="font-medium text-cyan-300 underline decoration-cyan-500/50 underline-offset-4 hover:text-cyan-200" target="_blank" rel="noreferrer">${escapeHtml(url)}</a>`
-  );
-
-  for (const [index, html] of codeTokens.entries()) {
-    output = output.replaceAll(`@@CODE_${index}@@`, html);
-  }
-
-  return output;
+function renderLink(url, labelHtml) {
+  return `<a href="${escapeHtml(url)}" class="${LINK_CLASS}" target="_blank" rel="noreferrer">${labelHtml}</a>`;
 }
 
-function renderMarkdownToHtml(markdown) {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const html = [];
-  const headings = [];
+// Report text comes from a model and web pages, so raw HTML is shown as text,
+// only http(s) links are kept, and images are never loaded.
+function createRenderer(headings) {
   const idCounts = new Map();
-  let paragraph = [];
-  let listType = null;
-  let listItems = [];
-  let inCodeBlock = false;
-  let codeLines = [];
 
-  function flushParagraph() {
-    if (paragraph.length === 0) return;
-    const text = paragraph.join(" ").trim();
-    if (text) {
-      html.push(`<p class="mt-4 text-base leading-7 text-slate-300">${renderInlineMarkdown(text)}</p>`);
-    }
-    paragraph = [];
-  }
-
-  function flushList() {
-    if (!listType || listItems.length === 0) {
-      listType = null;
-      listItems = [];
-      return;
-    }
-
-    const tag = listType === "ol" ? "ol" : "ul";
-    const listClass = listType === "ol"
-      ? "mt-4 list-decimal space-y-2 pl-6 text-slate-300 marker:text-slate-500"
-      : "mt-4 list-disc space-y-2 pl-6 text-slate-300 marker:text-slate-500";
-
-    html.push(
-      `<${tag} class="${listClass}">${listItems
-        .map((item) => `<li class="pl-1 leading-7">${renderInlineMarkdown(item)}</li>`)
-        .join("")}</${tag}>`
-    );
-
-    listType = null;
-    listItems = [];
-  }
-
-  function flushCodeBlock() {
-    if (codeLines.length === 0) {
-      html.push('<pre class="mt-4 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950 px-4 py-4 text-sm leading-6 text-slate-200"><code></code></pre>');
-    } else {
-      html.push(`<pre class="mt-4 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950 px-4 py-4 text-sm leading-6 text-slate-200"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
-    }
-    codeLines = [];
-  }
-
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
-    const trimmed = line.trim();
-
-    if (trimmed.startsWith("```")) {
-      flushParagraph();
-      flushList();
-
-      if (inCodeBlock) {
-        flushCodeBlock();
-      }
-
-      inCodeBlock = !inCodeBlock;
-      continue;
-    }
-
-    if (inCodeBlock) {
-      codeLines.push(rawLine);
-      continue;
-    }
-
-    if (!trimmed) {
-      flushParagraph();
-      flushList();
-      continue;
-    }
-
-    if (/^-{3,}$/.test(trimmed)) {
-      flushParagraph();
-      flushList();
-      html.push('<hr class="my-8 border-slate-800">');
-      continue;
-    }
-
-    const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
-    if (headingMatch) {
-      flushParagraph();
-      flushList();
-
-      const level = headingMatch[1].length;
-      const text = headingMatch[2].trim();
+  return {
+    html({ text }) {
+      return escapeHtml(text);
+    },
+    link({ href, tokens }) {
+      const label = this.parser.parseInline(tokens);
+      return /^https?:\/\//i.test(href) ? renderLink(href, label) : label;
+    },
+    image({ text }) {
+      return escapeHtml(text);
+    },
+    heading({ tokens, depth, text }) {
       const baseId = slugify(text);
       const seen = idCounts.get(baseId) ?? 0;
       idCounts.set(baseId, seen + 1);
       const id = seen === 0 ? baseId : `${baseId}-${seen + 1}`;
-      headings.push({ level, text, id });
-
-      const classMap = {
-        1: "mt-2 text-4xl font-bold tracking-tight text-white",
-        2: "mt-10 text-2xl font-semibold tracking-tight text-white",
-        3: "mt-8 text-xl font-semibold text-slate-100",
-        4: "mt-6 text-lg font-semibold text-slate-100",
-        5: "mt-4 text-base font-semibold uppercase tracking-wide text-slate-300",
-        6: "mt-4 text-sm font-semibold uppercase tracking-wide text-slate-400",
-      };
-
-      html.push(`<h${level} id="${id}" class="scroll-mt-24 ${classMap[level]}">${renderInlineMarkdown(text)}</h${level}>`);
-      continue;
-    }
-
-    const unorderedMatch = trimmed.match(/^[-*]\s+(.*)$/);
-    if (unorderedMatch) {
-      flushParagraph();
-      if (listType && listType !== "ul") flushList();
-      listType = "ul";
-      listItems.push(unorderedMatch[1]);
-      continue;
-    }
-
-    const orderedMatch = trimmed.match(/^\d+\.\s+(.*)$/);
-    if (orderedMatch) {
-      flushParagraph();
-      if (listType && listType !== "ol") flushList();
-      listType = "ol";
-      listItems.push(orderedMatch[1]);
-      continue;
-    }
-
-    paragraph.push(trimmed);
-  }
-
-  flushParagraph();
-  flushList();
-
-  if (inCodeBlock) {
-    flushCodeBlock();
-  }
-
-  return {
-    html: html.join("\n"),
-    headings,
+      headings.push({ level: depth, text: text.replaceAll(/\*\*|`/g, ""), id });
+      return `<h${depth} id="${id}" class="scroll-mt-24 ${HEADING_CLASSES[depth]}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+    },
+    paragraph({ tokens }) {
+      return `<p class="mt-4 text-base leading-7 text-slate-300">${this.parser.parseInline(tokens)}</p>\n`;
+    },
+    list(token) {
+      const tag = token.ordered ? "ol" : "ul";
+      const start = token.ordered && token.start !== 1 ? ` start="${Number(token.start)}"` : "";
+      const items = token.items.map((item) => `<li class="pl-1 leading-7">${this.parser.parse(item.tokens)}</li>`).join("");
+      return `<${tag}${start} class="mt-4 ${token.ordered ? "list-decimal" : "list-disc"} space-y-2 pl-6 text-slate-300 marker:text-slate-500">${items}</${tag}>\n`;
+    },
+    code({ text }) {
+      return `<pre class="mt-4 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950 px-4 py-4 text-sm leading-6 text-slate-200"><code>${escapeHtml(text)}</code></pre>\n`;
+    },
+    codespan({ text }) {
+      return `<code class="rounded bg-slate-800/90 px-1.5 py-0.5 text-[0.9em] text-cyan-300">${escapeHtml(text)}</code>`;
+    },
+    blockquote({ tokens }) {
+      return `<blockquote class="mt-4 border-l-2 border-slate-700 pl-4">${this.parser.parse(tokens)}</blockquote>\n`;
+    },
+    hr() {
+      return '<hr class="my-8 border-slate-800">\n';
+    },
+    strong({ tokens }) {
+      return `<strong class="font-semibold text-slate-50">${this.parser.parseInline(tokens)}</strong>`;
+    },
+    em({ tokens }) {
+      return `<em class="italic text-slate-200">${this.parser.parseInline(tokens)}</em>`;
+    },
+    table({ header, rows, align }) {
+      const cell = (tag, className) => ({ tokens }, i) =>
+        `<${tag} class="${className} ${{ center: "text-center", right: "text-right" }[align[i]] ?? "text-left"}">${this.parser.parseInline(tokens)}</${tag}>`;
+      const head = header.map(cell("th", "px-4 py-2 font-semibold text-slate-100")).join("");
+      const body = rows.map((row) => `<tr class="border-t border-slate-800">${row.map(cell("td", "px-4 py-2 align-top")).join("")}</tr>`).join("");
+      return `<div class="mt-4 overflow-x-auto rounded-2xl border border-slate-800"><table class="w-full text-sm leading-6 text-slate-300"><thead class="bg-slate-800/60"><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>\n`;
+    },
   };
+}
+
+function renderMarkdownToHtml(markdown) {
+  const headings = [];
+  const html = new Marked({ renderer: createRenderer(headings) }).parse(markdown);
+  return { html, headings };
 }
 
 function buildTableOfContents(headings) {

@@ -115,6 +115,7 @@ The tests run the whole app against fake versions of Exa, Brave, OpenAI and web 
 | `openai` | OpenAI Responses API client |
 | `@mozilla/readability` | Isolates the main article content (Firefox Reader View engine) |
 | `linkedom` | Lightweight DOM for Readability to run on |
+| `marked` | Markdown → HTML for the HTML report |
 | `node-html-parser` | HTML → plain text extraction, and fallback when Readability finds no article |
 | `dotenv` | Loads `.env` |
 
