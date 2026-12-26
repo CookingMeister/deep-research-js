@@ -24,6 +24,12 @@ Optional tuning (defaults shown):
 ```
 OPENAI_MODEL=gpt-6-luna
 OPENAI_REASONING_EFFORT=medium   # low | medium | high
+OPENAI_DEEP_MODEL=gpt-6.1-sol    # used for follow-up questions and deep dives
+OPENAI_DEEP_REASONING_EFFORT=high
+FOLLOW_UPS=true                  # show the follow-up prompt after a run
+DEEP_DIVE_QUERIES=4
+DEEP_DIVE_FETCH_CANDIDATES=15
+DEEP_DIVE_MAX_SOURCES=10
 SEARCH_RESULTS_PER_QUERY=15
 MAX_SEARCH_QUERIES=5
 SEARCH_FRESHNESS_DAYS=730        # only results from the last N days; 0 = no filter
@@ -62,6 +68,17 @@ Output is printed to the console and saved in `REPORTS_DIR` (defaults to `./repo
 - a `.md` report
 - a styled single-page `.html` report powered by Tailwind CSS
 
+## Follow-up Research
+
+The brief ends with a numbered **Suggested Deep Dives** list. After the report is saved, an interactive prompt lets you keep going:
+
+- **`<number>`**: deep dive on that suggested thread. Runs new focused searches, fetches pages not already used, and writes an in-depth section with `OPENAI_DEEP_MODEL`. Each deep dive suggests further threads, which are added to the list.
+- **`d <topic>`**: deep dive on a topic you type.
+- **Any other text**: a question answered only from the sources already collected (no new searches).
+- **Enter**: finish.
+
+Each follow-up is added to the same `.md` and `.html` report as it completes, with source numbers continuing from the original brief. A deep dive uses `DEEP_DIVE_QUERIES` Brave requests (4 by default); questions use none. The prompt only appears in an interactive terminal; set `FOLLOW_UPS=false` to skip it.
+
 ## Caching
 
 Extracted page text, Brave search results, and model-suggested queries are cached as small JSON files in `CACHE_DIR`. Re-running the same topic within the TTL makes no Brave requests and skips page downloads; a URL found by a different topic is also reused. Only the extracted text is stored (not raw HTML), roughly 150–300 KB per run. Expired entries are deleted at the start of each run. Delete the folder or set `CACHE_ENABLED=false` to bypass it.
@@ -90,5 +107,6 @@ Changes in this version:
 - Mozilla Readability and `node-html-parser` replace `cheerio` for HTML text extraction
 - Model-suggested search queries instead of fixed templates
 - Chunk summaries run in parallel; configurable reasoning effort
+- Interactive follow-up questions and deep dives with a separate, stronger model
 - Local cache for page text, search results, and suggested queries
 - Styled HTML report alongside the markdown report, saved to a reports folder

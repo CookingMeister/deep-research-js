@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { chunkArray, mapWithConcurrency } from "./async.js";
 
-function formatSourceBlock(source) {
+export function formatSourceBlock(source) {
   return `[Source ${source.sourceId}] ${source.title}
 URL: ${source.url}
 Domain: ${source.domain}
@@ -94,6 +94,7 @@ Produce a structured markdown brief with:
 3. **Themes & Consensus** — what multiple sources agree on
 4. **Open Questions & Contradictions** — unresolved issues and weak evidence
 5. **Sources** — numbered list with source ID, title, and URL
+6. A final section headed exactly "## Suggested Deep Dives" — a numbered list of 3-5 specific threads worth researching further (a narrow question, comparison, or gap the sources raise but don't settle), one line each, with the related citations
 
 Rules:
 - Cite every non-trivial claim.
@@ -109,4 +110,19 @@ ${sourceCatalog}`,
   });
 
   return { brief, chunkSummaries };
+}
+
+// Pulls the numbered items under a "Suggested Deep Dives" heading.
+export function parseSuggestedDeepDives(markdown) {
+  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
+  const start = lines.findIndex((line) => /^#{1,6}\s.*suggested deep dives/i.test(line.trim()));
+  if (start === -1) return [];
+
+  const threads = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,6}\s/.test(line.trim())) break;
+    const match = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (match) threads.push(match[1].replaceAll("**", "").trim());
+  }
+  return threads;
 }

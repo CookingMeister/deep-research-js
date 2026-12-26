@@ -226,3 +226,13 @@ async function fetchAndExtract(candidate, config) {
 
   return { ok: false, candidate, attempts: config.maxFetchAttempts, reason: "fetch retries exhausted" };
 }
+export function logFetchOutcome(outcome, index, total) {
+  const progress = `[${index + 1}/${total}]`;
+  if (outcome.ok) {
+    const cached = outcome.fromCache ? ", cached" : "";
+    console.log(`  ✓ ${progress} ${outcome.candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars, ${outcome.page.extractor}${cached})`);
+  } else {
+    const status = outcome.statusCode ? ` [${outcome.statusCode}]` : "";
+    console.log(`  ✗ ${progress} ${outcome.candidate.title}${status} — ${outcome.reason}`);
+  }
+}

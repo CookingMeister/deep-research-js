@@ -6,7 +6,8 @@ import { pruneCache } from "./cache.js";
 import { buildConfig, createFilename, createHtmlFilename, DEFAULT_TOPIC, requireEnv } from "./config.js";
 import { buildRetrievalDiagnostics } from "./diagnostics.js";
 import { discoverCandidates } from "./discovery.js";
-import { fetchCandidateWithRetry, selectDiversePages } from "./fetch.js";
+import { fetchCandidateWithRetry, logFetchOutcome, selectDiversePages } from "./fetch.js";
+import { createSession, renderReport, runFollowUpLoop } from "./followup.js";
 import { buildHtmlReport } from "./report.js";
 import { synthesizeBrief } from "./synthesis.js";
 
@@ -57,16 +58,7 @@ export async function main() {
     config.fetchConcurrency,
     async (candidate, index) => {
       const outcome = await fetchCandidateWithRetry(candidate, config);
-      const progress = `[${index + 1}/${discovery.selectedCandidates.length}]`;
-
-      if (outcome.ok) {
-        const cached = outcome.fromCache ? ", cached" : "";
-        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars, ${outcome.page.extractor}${cached})`);
-      } else {
-        const status = outcome.statusCode ? ` [${outcome.statusCode}]` : "";
-        console.log(`  ✗ ${progress} ${candidate.title}${status} — ${outcome.reason}`);
-      }
-
+      logFetchOutcome(outcome, index, discovery.selectedCandidates.length);
       return outcome;
     }
   );
@@ -94,10 +86,15 @@ export async function main() {
   const { brief } = await synthesizeBrief(openai, topic, sources, config);
 
   const diagnostics = buildRetrievalDiagnostics(topic, config, discovery, outcomes, sources);
-  const report = `${brief}\n\n---\n\n${diagnostics}\n`;
+  const session = createSession({ topic, sources, brief, diagnostics });
 
-  console.log(report);
-  saveReport(topic, report, config);
+  console.log(renderReport(session));
+
+  const save = () => saveReport(topic, renderReport(session), config);
+  save();
+
+  // ── Step 4: Follow-up (interactive) ────────────────────────────────────────
+  await runFollowUpLoop({ openai, braveApiKey, session, config, save });
 }
 
 function saveReport(topic, report, config) {

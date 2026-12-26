@@ -32,7 +32,7 @@ function templatedQueries(topic) {
   ];
 }
 
-async function suggestQueries(openai, topic, count, config) {
+export async function suggestQueries(openai, topic, count, config) {
   const text = await runResponse(openai, {
     model: config.openaiModel,
     reasoningEffort: config.reasoningEffort,
@@ -207,6 +207,13 @@ async function searchWithRetry(query, numResults, apiKey, freshness, maxAttempts
 
 export async function discoverCandidates(topic, config, braveApiKey, openai) {
   const queries = await buildSearchQueries(topic, config, openai);
+  return discoverFromQueries(queries, config, braveApiKey);
+}
+
+// Runs the given queries through Brave (with cache), then dedupes and picks a
+// domain-diverse fetch list. excludeUrls skips canonical URLs already in use.
+export async function discoverFromQueries(queries, config, braveApiKey, options = {}) {
+  const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set() } = options;
   const freshness = buildFreshness(config.searchFreshnessDays);
   if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
@@ -236,7 +243,7 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
 
     for (const [rank, result] of response.results.entries()) {
       const canonicalUrl = canonicalizeUrl(result.url);
-      if (!canonicalUrl) continue;
+      if (!canonicalUrl || excludeUrls.has(canonicalUrl)) continue;
       candidates.push({
         title: result.title?.trim() || result.url,
         url: result.url,
@@ -254,7 +261,7 @@ export async function discoverCandidates(topic, config, braveApiKey, openai) {
   const uniqueCandidates = dedupeCandidates(candidates);
   const selectedCandidates = selectDiverseCandidates(
     uniqueCandidates,
-    config.maxCandidatesForFetch,
+    maxCandidates,
     config.maxPerDomain
   );
 
