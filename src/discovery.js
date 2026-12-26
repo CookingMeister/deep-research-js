@@ -1,0 +1,166 @@
+import { backoffDelayMs, sleep } from "./async.js";
+import { formatError, isRetriableError } from "./http.js";
+
+const TRACKING_PARAM_PREFIXES = ["utm_"];
+const TRACKING_PARAMS = new Set([
+  "fbclid", "gclid", "mc_cid", "mc_eid", "igshid", "mkt_tok",
+]);
+
+function uniquePreservingOrder(values) {
+  const seen = new Set();
+  const unique = [];
+  for (const value of values) {
+    const key = value.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(value.trim());
+  }
+  return unique;
+}
+
+function buildSearchQueries(topic, config) {
+  const year = new Date().getFullYear();
+  const templatedQueries = [
+    topic,
+    `${topic} latest developments`,
+    `${topic} ${year} trends`,
+    `${topic} benchmarks`,
+    `${topic} case studies`,
+    `${topic} expert analysis`,
+    `${topic} adoption challenges`,
+  ];
+
+  return uniquePreservingOrder([...templatedQueries, ...config.extraSearchQueries])
+    .slice(0, config.maxSearchQueries);
+}
+
+function canonicalizeUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+
+    url.hash = "";
+    url.hostname = url.hostname.toLowerCase();
+
+    const filteredParams = [];
+    for (const [key, value] of url.searchParams.entries()) {
+      const lk = key.toLowerCase();
+      if (!TRACKING_PARAM_PREFIXES.some((p) => lk.startsWith(p)) && !TRACKING_PARAMS.has(lk)) {
+        filteredParams.push([key, value]);
+      }
+    }
+    filteredParams.sort((a, b) => a[0].localeCompare(b[0]));
+    url.search = "";
+    for (const [k, v] of filteredParams) url.searchParams.append(k, v);
+
+    url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function extractDomain(urlString) {
+  try {
+    return new URL(urlString).hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+    return "unknown-domain";
+  }
+}
+
+function candidatePriority(c) {
+  return c.queryIndex * 1_000 + c.rank;
+}
+
+function dedupeCandidates(candidates) {
+  const map = new Map();
+  for (const c of candidates) {
+    const existing = map.get(c.canonicalUrl);
+    if (!existing || candidatePriority(c) < candidatePriority(existing)) {
+      map.set(c.canonicalUrl, c);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => candidatePriority(a) - candidatePriority(b));
+}
+
+function selectDiverseCandidates(candidates, maxCandidates, maxPerDomain) {
+  const selected = [];
+  const overflow = [];
+  const counts = new Map();
+
+  for (const c of candidates) {
+    const n = counts.get(c.domain) ?? 0;
+    if (n < maxPerDomain) {
+      selected.push(c);
+      counts.set(c.domain, n + 1);
+      if (selected.length >= maxCandidates) return selected;
+    } else {
+      overflow.push(c);
+    }
+  }
+
+  for (const c of overflow) {
+    if (selected.length >= maxCandidates) break;
+    selected.push(c);
+  }
+
+  return selected;
+}
+
+async function searchWithRetry(bb, query, numResults, maxAttempts, baseDelayMs) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await bb.search.web({ query, numResults });
+    } catch (error) {
+      if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
+      const delay = backoffDelayMs(attempt, baseDelayMs);
+      console.log(`  ↺ Search retry (${attempt}/${maxAttempts}) for "${query}" in ${delay}ms — ${formatError(error)}`);
+      await sleep(delay);
+    }
+  }
+  throw new Error(`Search failed for query: ${query}`);
+}
+
+export async function discoverCandidates(bb, topic, config) {
+  const queries = buildSearchQueries(topic, config);
+  const candidates = [];
+  let rawResultCount = 0;
+
+  for (const [queryIndex, query] of queries.entries()) {
+    console.log(`  • Query ${queryIndex + 1}/${queries.length}: ${query}`);
+    const response = await searchWithRetry(
+      bb,
+      query,
+      config.searchResultsPerQuery,
+      config.searchRetryAttempts,
+      config.retryBaseDelayMs
+    );
+
+    rawResultCount += response.results.length;
+
+    for (const [rank, result] of response.results.entries()) {
+      const canonicalUrl = canonicalizeUrl(result.url);
+      if (!canonicalUrl) continue;
+      candidates.push({
+        title: result.title?.trim() || result.url,
+        url: result.url,
+        canonicalUrl,
+        domain: extractDomain(canonicalUrl),
+        query,
+        queryIndex,
+        rank,
+      });
+    }
+
+    console.log(`    ${response.results.length} results`);
+  }
+
+  const uniqueCandidates = dedupeCandidates(candidates);
+  const selectedCandidates = selectDiverseCandidates(
+    uniqueCandidates,
+    config.maxCandidatesForFetch,
+    config.maxPerDomain
+  );
+
+  return { queries, rawResultCount, uniqueCandidates, selectedCandidates };
+}

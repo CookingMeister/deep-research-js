@@ -1,0 +1,93 @@
+import { Browserbase } from "@browserbasehq/sdk";
+import OpenAI from "openai";
+import { writeFileSync } from "node:fs";
+import { mapWithConcurrency } from "./async.js";
+import { buildConfig, createFilename, DEFAULT_TOPIC, requireEnv } from "./config.js";
+import { buildRetrievalDiagnostics } from "./diagnostics.js";
+import { discoverCandidates } from "./discovery.js";
+import { fetchCandidateWithRetry, selectDiversePages } from "./fetch.js";
+import { synthesizeBrief } from "./synthesis.js";
+
+function collectSuccessfulPages(outcomes) {
+  return outcomes.filter((o) => o.ok).map((o) => o.page);
+}
+
+export async function main() {
+  const config = buildConfig();
+  const openaiApiKey = requireEnv("OPENAI_API_KEY");
+
+  const bb = new Browserbase({ apiKey: requireEnv("BROWSERBASE_API_KEY") });
+  const openai = new OpenAI({
+    apiKey: openaiApiKey,
+  });
+
+  const topic = process.argv.slice(2).join(" ").trim() || DEFAULT_TOPIC;
+
+  console.log(`\n🔍 Researching: "${topic}"\n`);
+
+  // ── Step 1: Search + Discover ──────────────────────────────────────────────
+  console.log("── Step 1: Search + Discover ───────────────");
+
+  const discovery = await discoverCandidates(bb, topic, config);
+
+  console.log(
+    `\nDiscovery summary: ${discovery.rawResultCount} raw hits → ${discovery.uniqueCandidates.length} unique URLs → ${discovery.selectedCandidates.length} fetch candidates\n`
+  );
+
+  if (discovery.selectedCandidates.length === 0) {
+    throw new Error("No valid candidates discovered from search results.");
+  }
+
+  // ── Step 2: Fetch ──────────────────────────────────────────────────────────
+  console.log("── Step 2: Fetch ───────────────────────────");
+
+  const outcomes = await mapWithConcurrency(
+    discovery.selectedCandidates,
+    config.fetchConcurrency,
+    async (candidate, index) => {
+      const outcome = await fetchCandidateWithRetry(bb, candidate, config);
+      const progress = `[${index + 1}/${discovery.selectedCandidates.length}]`;
+
+      if (outcome.ok) {
+        const proxy = outcome.usedProxy ? ", proxy retry" : "";
+        console.log(`  ✓ ${progress} ${candidate.title} (${outcome.page.extractedCharCount.toLocaleString()} chars${proxy})`);
+      } else {
+        const status = outcome.statusCode ? ` [${outcome.statusCode}]` : "";
+        console.log(`  ✗ ${progress} ${candidate.title}${status} — ${outcome.reason}`);
+      }
+
+      return outcome;
+    }
+  );
+
+  const successfulPages = collectSuccessfulPages(outcomes);
+
+  if (successfulPages.length === 0) {
+    throw new Error("No pages fetched with usable content.");
+  }
+
+  const selectedForSummary = selectDiversePages(
+    successfulPages,
+    config.maxSourcesForSummary,
+    config.maxPerDomain
+  );
+  const sources = selectedForSummary.map((page, i) => ({ ...page, sourceId: i + 1 }));
+
+  console.log(
+    `\nFetch summary: ${successfulPages.length} successful pages, ${sources.length} selected for synthesis\n`
+  );
+
+  // ── Step 3: Synthesize ─────────────────────────────────────────────────────
+  console.log("── Step 3: Summarize ───────────────────────\n");
+
+  const { brief } = await synthesizeBrief(openai, topic, sources, config);
+
+  const diagnostics = buildRetrievalDiagnostics(topic, config, discovery, outcomes, sources);
+  const report = `${brief}\n\n---\n\n${diagnostics}\n`;
+
+  console.log(report);
+
+  const filename = createFilename(topic);
+  writeFileSync(filename, report, "utf-8");
+  console.log(`\n📄 Saved to ${filename}`);
+}

@@ -1,0 +1,69 @@
+# Research App
+
+Web research brief generator. Searches and fetches pages with Browserbase, synthesizes a structured markdown report with OpenAI.
+
+## Setup
+
+Requires Node 18+.
+
+```bash
+npm install
+```
+
+## Environment Variables
+
+Required:
+```
+BROWSERBASE_API_KEY=  # https://browserbase.com
+OPENAI_API_KEY=     # https://platform.openai.com/api-keys
+```
+
+Optional tuning (defaults shown):
+```
+OPENAI_MODEL=gpt-4o
+SEARCH_RESULTS_PER_QUERY=15
+MAX_SEARCH_QUERIES=5
+MAX_FETCH_CANDIDATES=30
+MAX_RESULTS_PER_DOMAIN=2
+FETCH_CONCURRENCY=5
+MAX_FETCH_ATTEMPTS=3
+SEARCH_RETRY_ATTEMPTS=3
+RETRY_BASE_DELAY_MS=500
+FETCH_PROXY_RETRY=true
+FETCH_PROXY_RETRY_ATTEMPT=2
+MIN_CONTENT_CHARS=200
+MAX_CHARS_PER_PAGE=5000
+MAX_SOURCES_FOR_SUMMARY=18
+SUMMARY_CHUNK_SIZE=6
+EXTRA_SEARCH_QUERIES=my custom query|another query
+```
+
+## Usage
+
+```bash
+# Default topic
+node index.js
+
+# Custom topic
+npm run research -- "state of WebAssembly in 2026"
+node index.js "rust vs go for backend services"
+```
+
+Output is printed to the console and saved as a markdown file.
+
+## Dependencies
+
+| Package | Purpose |
+|---|---|
+| `openai` | OpenAI API client |
+| `@browserbasehq/sdk` | Browserbase Search and Fetch client |
+| `cheerio` | HTML → plain text extraction |
+| `dotenv` | Loads `.env` |
+
+## Acknowledgements
+
+This project is based on [aarondfrancis/deep-research](https://github.com/aarondfrancis/deep-research) by Aaron Francis (MIT License), a TypeScript proof of concept that uses Browserbase Search and Fetch with OpenAI. Its pipeline (multi-query discovery, URL canonicalization and dedupe, domain-diverse selection, chunked synthesis with citations, and retrieval diagnostics) is the foundation of this version.
+
+Changes in this version:
+
+- Rewritten in plain JavaScript (ES modules, no build step)
