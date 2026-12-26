@@ -78,7 +78,7 @@ ${session.sources.map(formatSourceBlock).join("\n\n---\n\n")}`,
 
 // ── Deep dive: new focused search, fetch, and synthesis ─────────────────────
 
-export async function runDeepDive(openai, searchApiKey, session, thread, config) {
+export async function runDeepDive(openai, session, thread, config) {
   const focus = stripCitations(thread);
   console.log(`\n── Deep dive: ${focus}`);
 
@@ -90,7 +90,7 @@ export async function runDeepDive(openai, searchApiKey, session, thread, config)
   }
   if (!queries?.length) queries = [`${session.topic} ${focus}`];
 
-  const discovery = await discoverFromQueries(queries, config, searchApiKey, {
+  const discovery = await discoverFromQueries(queries, config, {
     maxCandidates: config.deepDiveCandidates,
     excludeUrls: session.usedUrls,
   });
@@ -183,7 +183,7 @@ function unquote(input) {
   return input.replace(/^"([^"]+)"$/, "$1").trim();
 }
 
-export async function runFollowUpLoop({ openai, searchApiKey, session, config, save }) {
+export async function runFollowUpLoop({ openai, session, config, save }) {
   if (!config.followUps || !stdin.isTTY) return;
 
   const rl = createInterface({ input: stdin, output: stdout });
@@ -207,9 +207,9 @@ export async function runFollowUpLoop({ openai, searchApiKey, session, config, s
             console.log(`  No deep dive #${input}.`);
             continue;
           }
-          section = await runDeepDive(openai, searchApiKey, session, thread, config);
+          section = await runDeepDive(openai, session, thread, config);
         } else if (/^d(?:eep)?\s+/i.test(input)) {
-          section = await runDeepDive(openai, searchApiKey, session, input.replace(/^d(?:eep)?\s+/i, ""), config);
+          section = await runDeepDive(openai, session, input.replace(/^d(?:eep)?\s+/i, ""), config);
         } else {
           section = await answerQuestion(openai, session, input, config);
         }

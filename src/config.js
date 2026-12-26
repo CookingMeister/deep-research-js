@@ -57,6 +57,7 @@ function getSearchProvider() {
 export function buildConfig() {
   return {
     searchProvider:        getSearchProvider(),
+    braveApiKey:           process.env.BRAVE_API_KEY?.trim() || null,
     exaApiKey:             process.env.EXA_API_KEY?.trim() || null,
     searchResultsPerQuery: envInt("SEARCH_RESULTS_PER_QUERY", 15, { min: 1, max: 20 }),
     maxSearchQueries:      envInt("MAX_SEARCH_QUERIES", 5, { min: 1, max: 8 }),

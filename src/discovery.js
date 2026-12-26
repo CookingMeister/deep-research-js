@@ -192,14 +192,20 @@ async function braveSearch(query, numResults, apiKey, freshness) {
   };
 }
 
-async function searchWithRetry(provider, query, numResults, apiKey, freshness, maxAttempts, baseDelayMs) {
+function searchOnce(provider, query, freshness, config) {
+  return provider === "exa"
+    ? exaSearch(query, config.searchResultsPerQuery, freshness?.slice(0, 10), config.exaApiKey)
+    : braveSearch(query, config.searchResultsPerQuery, config.braveApiKey, freshness);
+}
+
+async function searchWithRetry(provider, query, freshness, config) {
+  const maxAttempts = config.searchRetryAttempts;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      if (provider === "exa") return await exaSearch(query, numResults, freshness?.slice(0, 10), apiKey);
-      return await braveSearch(query, numResults, apiKey, freshness);
+      return await searchOnce(provider, query, freshness, config);
     } catch (error) {
       if (!isRetriableError(error) || attempt >= maxAttempts) throw error;
-      const delay = backoffDelayMs(attempt, baseDelayMs);
+      const delay = backoffDelayMs(attempt, config.retryBaseDelayMs);
       console.log(`  ↺ Search retry (${attempt}/${maxAttempts}) for "${query}" in ${delay}ms — ${formatError(error)}`);
       await sleep(delay);
     }
@@ -207,43 +213,61 @@ async function searchWithRetry(provider, query, numResults, apiKey, freshness, m
   throw new Error(`Search failed for query: ${query}`);
 }
 
-export async function discoverCandidates(topic, config, searchApiKey, openai) {
-  const queries = await buildSearchQueries(topic, config, openai);
-  return discoverFromQueries(queries, config, searchApiKey);
+// Searches with the configured provider (with cache). If Exa keeps failing and a
+// Brave key is set, that query runs on Brave instead.
+async function searchWithFallback(query, freshness, config) {
+  const providers = [config.searchProvider];
+  if (config.searchProvider === "exa" && config.braveApiKey) providers.push("brave");
+
+  let lastError;
+  for (const [i, provider] of providers.entries()) {
+    const cacheKey = JSON.stringify([provider, query, config.searchResultsPerQuery, config.searchFreshnessDays]);
+    const cached = readCache(config, "searches", cacheKey, config.searchCacheTtlHours);
+    if (cached) return { results: cached.results, fromCache: true };
+
+    try {
+      const response = await searchWithRetry(provider, query, freshness, config);
+      writeCache(config, "searches", cacheKey, response);
+      return { results: response.results, fromCache: false };
+    } catch (error) {
+      lastError = error;
+      if (i < providers.length - 1) console.log(`    ⚠ ${formatError(error)}. Trying ${providers[i + 1]} for this query`);
+    }
+  }
+  throw lastError;
 }
 
-// Runs the given queries through the search provider (with cache), then dedupes and picks a
-// domain-diverse fetch list. excludeUrls skips canonical URLs already in use.
-export async function discoverFromQueries(queries, config, searchApiKey, options = {}) {
+export async function discoverCandidates(topic, config, openai) {
+  const queries = await buildSearchQueries(topic, config, openai);
+  return discoverFromQueries(queries, config);
+}
+
+// Runs the given queries, then dedupes and picks a domain-diverse fetch list.
+// A query that fails is skipped; only all of them failing is an error.
+// excludeUrls skips canonical URLs already in use.
+export async function discoverFromQueries(queries, config, options = {}) {
   const { maxCandidates = config.maxCandidatesForFetch, excludeUrls = new Set() } = options;
   const freshness = buildFreshness(config.searchFreshnessDays);
-  const keyless = config.searchProvider === "exa" && !searchApiKey;
+  const keyless = config.searchProvider === "exa" && !config.exaApiKey;
   console.log(`  • Search provider: ${config.searchProvider}${keyless ? " (no API key)" : ""}`);
   if (freshness) console.log(`  • Freshness filter: ${freshness}`);
   const candidates = [];
   let rawResultCount = 0;
   let cachedQueries = 0;
+  const failedQueries = [];
 
   for (const [queryIndex, query] of queries.entries()) {
     console.log(`  • Query ${queryIndex + 1}/${queries.length}: ${query}`);
-    const cacheKey = JSON.stringify([config.searchProvider, query, config.searchResultsPerQuery, config.searchFreshnessDays]);
-    const cachedResponse = readCache(config, "searches", cacheKey, config.searchCacheTtlHours);
-    let response = cachedResponse;
-    if (response) {
-      cachedQueries++;
-    } else {
-      response = await searchWithRetry(
-        config.searchProvider,
-        query,
-        config.searchResultsPerQuery,
-        searchApiKey,
-        freshness,
-        config.searchRetryAttempts,
-        config.retryBaseDelayMs
-      );
-      writeCache(config, "searches", cacheKey, response);
+    let response;
+    try {
+      response = await searchWithFallback(query, freshness, config);
+    } catch (error) {
+      failedQueries.push({ query, reason: formatError(error) });
+      console.log(`    ⚠ Skipping this query: ${formatError(error)}`);
+      continue;
     }
 
+    if (response.fromCache) cachedQueries++;
     rawResultCount += response.results.length;
 
     for (const [rank, result] of response.results.entries()) {
@@ -260,7 +284,11 @@ export async function discoverFromQueries(queries, config, searchApiKey, options
       });
     }
 
-    console.log(`    ${response.results.length} results${response === cachedResponse ? " (cached)" : ""}`);
+    console.log(`    ${response.results.length} results${response.fromCache ? " (cached)" : ""}`);
+  }
+
+  if (failedQueries.length === queries.length) {
+    throw new Error(`All ${queries.length} searches failed. Last error: ${failedQueries.at(-1).reason}`);
   }
 
   const uniqueCandidates = dedupeCandidates(candidates);
@@ -270,5 +298,5 @@ export async function discoverFromQueries(queries, config, searchApiKey, options
     config.maxPerDomain
   );
 
-  return { queries, cachedQueries, rawResultCount, uniqueCandidates, selectedCandidates };
+  return { queries, failedQueries, cachedQueries, rawResultCount, uniqueCandidates, selectedCandidates };
 }

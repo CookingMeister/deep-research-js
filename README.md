@@ -25,9 +25,11 @@ OPENAI_API_KEY=     # https://platform.openai.com/api-keys
 | Exa with a key | `EXA_API_KEY` ([create one](https://dashboard.exa.ai/api-keys)) | Paid by usage, higher limits |
 | Brave | `SEARCH_PROVIDER=brave` and `BRAVE_API_KEY` ([create one](https://brave.com/search/api)) | Paid by usage |
 
-- **Exa, no key:** uses [Exa's hosted MCP server](https://docs.exa.ai/reference/exa-mcp). The free rate limit isn't published and is easy to hit briefly; the app retries, but heavy use may still fail with a rate limit error. It needs a direct IPv4 connection and isn't available through Exa's EU endpoint.
+- **Exa, no key:** uses [Exa's hosted MCP server](https://docs.exa.ai/reference/exa-mcp). The free rate limit isn't published and is easy to hit briefly; the app retries, but heavy use may still hit it. It needs a direct IPv4 connection and isn't available through Exa's EU endpoint.
 - **Exa with a key:** uses that account's credits. As of December 2026, Exa charges $7 per 1,000 searches plus $1 per 1,000 results beyond the first 10 of each search, so the default 5 searches of 15 results cost about 6 cents per run. Free accounts include $10 of credit a month. See [Exa pricing](https://exa.ai/pricing).
 - **Brave:** Brave no longer has a free query tier. It's $5 per 1,000 requests, with $5 of free credit each month (~1,000 searches), and a credit card is required. Each run uses `MAX_SEARCH_QUERIES` requests (5 by default), so the monthly credit covers roughly 200 runs.
+
+A search that still fails after its retries is skipped, and the report's diagnostics list it. With Exa, if `BRAVE_API_KEY` is also set, that search runs on Brave instead, using Brave credit.
 
 Optional tuning (defaults shown):
 ```
@@ -42,7 +44,7 @@ DEEP_DIVE_FETCH_CANDIDATES=15
 DEEP_DIVE_MAX_SOURCES=10
 SEARCH_PROVIDER=exa              # exa | brave
 EXA_API_KEY=                     # optional; Exa works without it
-BRAVE_API_KEY=                   # required for SEARCH_PROVIDER=brave
+BRAVE_API_KEY=                   # required for SEARCH_PROVIDER=brave; optional fallback for exa
 SEARCH_RESULTS_PER_QUERY=15
 MAX_SEARCH_QUERIES=5
 SEARCH_FRESHNESS_DAYS=730        # only results from the last N days; 0 = no filter

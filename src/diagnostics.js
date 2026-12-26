@@ -1,12 +1,14 @@
 export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, includedSources) {
   const successfulFetches = outcomes.filter((o) => o.ok).length;
   const failedFetches = outcomes.filter((o) => !o.ok);
+  const failedSearches = new Map(discovery.failedQueries.map((f) => [f.query, f.reason]));
   const domains = new Set(includedSources.map((s) => s.domain));
 
   const lines = [
     "## Retrieval Diagnostics",
     `- Topic: ${topic}`,
     `- Search queries executed: ${discovery.queries.length}`,
+    ...(failedSearches.size > 0 ? [`- Search queries failed: ${failedSearches.size}`] : []),
     `- Search results collected (raw): ${discovery.rawResultCount}`,
     `- Unique URLs after canonicalization + dedupe: ${discovery.uniqueCandidates.length}`,
     `- Candidates selected for fetch: ${discovery.selectedCandidates.length}`,
@@ -18,7 +20,7 @@ export function buildRetrievalDiagnostics(topic, config, discovery, outcomes, in
     `- Max fetch attempts: ${config.maxFetchAttempts}`,
     "",
     "### Search Queries",
-    ...discovery.queries.map((q, i) => `${i + 1}. ${q}`),
+    ...discovery.queries.map((q, i) => `${i + 1}. ${q}${failedSearches.has(q) ? ` (failed: ${failedSearches.get(q)})` : ""}`),
     "",
     "### Included Sources",
     ...includedSources.map(
