@@ -24,9 +24,9 @@ function buildSearchQueries(topic, config) {
     topic,
     `${topic} latest developments`,
     `${topic} ${year} trends`,
+    `${topic} expert analysis`,
     `${topic} benchmarks`,
     `${topic} case studies`,
-    `${topic} expert analysis`,
     `${topic} adoption challenges`,
   ];
 
